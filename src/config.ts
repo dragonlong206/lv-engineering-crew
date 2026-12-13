@@ -37,8 +37,10 @@ export function loadConfig(): Config {
 
   const result = ConfigSchema.safeParse(merged);
   if (!result.success) {
-    const missing = result.error.issues.map((i) => i.path.join('.')).join(', ');
-    throw new Error(`Config invalid — missing or wrong fields: ${missing}`);
+    const problems = result.error.issues
+      .map((i) => (i.code === 'custom' ? i.message : `${i.path.join('.')} (${i.message})`))
+      .join('; ');
+    throw new Error(`Config invalid — missing or wrong fields: ${problems}`);
   }
 
   // Bridge string config values into process.env (uppercase key) so Mastra and

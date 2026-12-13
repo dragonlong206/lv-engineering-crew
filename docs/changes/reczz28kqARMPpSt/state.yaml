@@ -1,0 +1,20 @@
+ticket_id: reczz28kqARMPpSt
+title: Map Jira issues to LV Crew tickets
+description: >-
+  Define and implement field/status mapping between Jira issues and LV Crew’s
+  existing ticket model and workflow states.
+feature_ids:
+  - lv-start
+branch: feature/reczz28kqARMPpSt-map-jira-issues-to-lv-crew-tickets
+created_at: '2026-12-13T00:56:35.196Z'
+lv_version: 0.1.0
+openspec_changes:
+  - map-jira-issues-to-lv-crew-tickets
+parent:
+  ticket_id: reczz28kq9LatlN9
+  title: Add Jira integration support
+  description: >-
+    Implement Jira ticket system support, including
+    authentication/configuration, ticket lookup/sync, and any required mapping
+    to LV Crew’s existing ticket model and workflows.
+base_branch: feature/reczz28kq9LatlN9-add-jira-integration-support

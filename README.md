@@ -40,7 +40,7 @@ Planning and implementation are driven by [OpenSpec](https://github.com/Fission-
 ```
 
 1. **Set up once** — `lv init` installs OpenSpec for your coding agent and wires it to LV's docs. `lv bootstrap` writes a feature's docs from the existing code.
-2. **Start a change** — `lv start <ticket-id>` pulls the ticket from Lark Base (or `lv start --description "..."` for no ticket), creates a branch, and records context in `state.yaml`.
+2. **Start a change** — `lv start <ticket-id>` pulls the ticket from Lark Base or Jira (or `lv start --description "..."` for no ticket), creates a branch, and records context in `state.yaml`.
 3. **Plan and build** — run `/opsx:propose`, `/opsx:apply`, ... in your coding agent. Feature docs and ticket context load automatically.
 4. **Archive** — `/opsx:archive` also refreshes the docs of affected features. Optionally let [CI do it on merge](docs/guides/ci.md).
 
@@ -55,7 +55,7 @@ cd /path/to/your-repo
 cp .lv.local.yaml.sample .lv.local.yaml   # add credentials; see Configuration
 lv init --tool claude                     # or cursor, codex, ... (comma-separated)
 lv bootstrap <feature-id> --description "what the feature does"   # docs for an existing feature
-lv start <ticket-id>                      # from a Lark ticket
+lv start <ticket-id>                      # from a Lark or Jira ticket (see ticket_source)
 lv start --description "..."              # or from free text, no ticket
 ```
 
@@ -77,7 +77,18 @@ default_branch: main
 model: openai/gpt-4o
 ```
 
-`.lv.local.yaml` (gitignored) holds credentials: `lark_app_id`, `lark_app_secret`, `openai_api_key`. Env vars (`LARK_APP_ID`, ...) take priority. Full options (branch naming, scan paths, sub-ticket fields, ...) are in [Configuration](docs/guides/configuration.md).
+`.lv.local.yaml` (gitignored) holds credentials: `lark_app_id`, `lark_app_secret`, `openai_api_key`. Env vars (`LARK_APP_ID`, ...) take priority.
+
+Using Jira instead of Lark? Set `ticket_source: jira` and replace the `lark:` block with a `jira:` block; credentials are `jira_email` (Cloud only) and `jira_api_token`. Check the setup with `lv jira check`.
+
+```yaml
+ticket_source: jira   # lark (default) | jira
+jira:
+  base_url: "https://your-company.atlassian.net"
+  deployment: cloud   # cloud | server (Data Center)
+  # project_key: ABC
+```
+Full options (branch naming, scan paths, sub-ticket fields, ...) are in [Configuration](docs/guides/configuration.md).
 
 ## What LV adds to your repo
 
@@ -91,10 +102,10 @@ openspec/changes/<change-id>/                     # owned by OpenSpec
 
 ## More docs
 
-- [Configuration](docs/guides/configuration.md) — `.lv.yaml`, credentials, UI design and attachment fields
+- [Configuration](docs/guides/configuration.md) — `.lv.yaml`, credentials, Jira setup, UI design and attachment fields
 - [Commands](docs/guides/commands.md) — `lv init`, `bootstrap`, `start`, `resume`, `status`
 - [CI workflows](docs/guides/ci.md) — archive & doc sync on merge, npm release
-- [Ticket systems](docs/guides/ticket-systems.md) — Lark today, Jira and others welcome
+- [Ticket systems](docs/guides/ticket-systems.md) — Lark and Jira supported, others welcome
 
 ## Contributing
 

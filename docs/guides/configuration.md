@@ -3,6 +3,9 @@
 ## 1. Repo config (`.lv.yaml` at the root of the target repo)
 
 ```yaml
+# Which ticket system `lv start` uses: lark (default) | jira. The selected system's block
+# (`lark:` or `jira:`) is required; the other one can be omitted.
+# ticket_source: lark
 lark:
   base_id: "YOUR_BASE_ID"
   table_id: "YOUR_TABLE_ID"
@@ -81,3 +84,33 @@ export OPENAI_API_KEY=sk-xxx
 Env vars take priority over `.lv.local.yaml`.
 
 `lark_app_id`/`lark_app_secret` come from a custom app on the Lark Open Platform (open.larksuite.com → your app → Credentials & Basic Info), added as a collaborator on the target Base with Bitable read permission. `lv start` exchanges them for a short-lived `tenant_access_token` per request via the [internal tenant access token API](https://open.larksuite.com/document/server-docs/getting-started/api-access-token/auth-v3/tenant_access_token_internal) — no long-lived token to manage or rotate.
+
+## 3. Jira (optional)
+
+Connection settings go in `.lv.yaml`; credentials in `.lv.local.yaml` (or `JIRA_EMAIL` / `JIRA_API_TOKEN` env vars).
+
+```yaml
+# .lv.yaml
+jira:
+  base_url: https://acme.atlassian.net   # required
+  deployment: cloud                       # cloud (default) | server (Server/Data Center)
+  # project_key: ABC                      # optional; `lv jira check` also verifies access
+  # feature_id_field: customfield_10050   # custom field holding feature IDs (default: labels matching F\d+)
+  # feature_id_source: epic               # use the ticket's Epic key (e.g. KAN-5) as its feature ID; no Epic -> falls back to the line above
+  # epic_link_field: customfield_10014    # classic company-managed projects only ("Epic Link"); team-managed needs nothing
+  # ui_design_field: customfield_10051    # custom field holding UI design links (default: not captured)
+  # status_map:                           # Jira status name -> LV state (todo|in_dev|in_review|done|cancelled)
+  #   Dev Ready: in_dev
+```
+
+```yaml
+# .lv.local.yaml
+jira_email: you@example.com   # Jira Cloud only
+jira_api_token: xxx           # Cloud: API token; Server/DC: personal access token
+```
+
+Keep `.lv.local.yaml` out of git (add it to `.gitignore`): `lv start` commits everything with `git add -A`, so an un-ignored credentials file would be committed along with the change.
+
+`cloud` uses HTTP Basic (email + API token) against REST API v3; `server` uses a Bearer personal access token against API v2. Run `lv jira check` to validate the setup — it reports configuration, credentials (authenticated user) and, if `project_key` is set, project access, and exits non-zero on any failure.
+
+To use Jira with `lv start`, set `ticket_source: jira` in `.lv.yaml` and add the `jira:` block above; the `lark:` block is then not needed. With Jira, `lv start` skips the Lark-only steps (Features-table sync and feature-ID write-back — feature IDs are read from labels or `feature_id_field`), and splitting a ticket creates Jira sub-tasks under it (the project must have a sub-task issue type; they inherit the parent's feature labels). `status_map` is also used when moving the issue to an in-development status.

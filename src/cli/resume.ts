@@ -1,12 +1,13 @@
 import { loadConfig, getRepoRoot } from '../config.js';
 import { readState } from '../engine/state-io.js';
-import { matchBranch, branchGlobs, renderBranchName, findChangeBranches } from '../engine/branch-naming.js';
+import { matchBranch, branchGlobs, renderBranchName, findChangeBranches, normalizeTicketId } from '../engine/branch-naming.js';
 import { checkoutBranch, currentBranch, listBranchesMatching } from '../integrations/git/client.js';
 import { printInfo, printSuccess, printError, promptSelect } from './helpers.js';
 import { printStateSummary } from './status.js';
 
-export async function runResume(ticketId?: string): Promise<void> {
+export async function runResume(rawTicketId?: string): Promise<void> {
   const config = loadConfig();
+  const ticketId = rawTicketId ? normalizeTicketId(config, rawTicketId) : undefined;
   const repoRoot = getRepoRoot();
 
   let resolvedChangeId: string;

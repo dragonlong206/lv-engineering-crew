@@ -105,6 +105,34 @@ export const LarkConfigSchema = z.object({
   order_field: z.string().optional(),
 });
 
+// Jira connection settings (non-secret). Credentials live in top-level `jira_email` /
+// `jira_api_token` keys on ConfigSchema so they can sit in `.lv.local.yaml` or env vars.
+// `deployment` picks both the auth scheme and REST API version: `cloud` = Basic (email + API
+// token) on API v3; `server` (Server/Data Center) = Bearer personal access token on API v2.
+export const JiraConfigSchema = z.object({
+  base_url: z.string().url(),
+  deployment: z.enum(["cloud", "server"]).default("cloud"),
+  // Optional project key; when set, `lv jira check` also verifies access to it.
+  project_key: z.string().optional(),
+  // Jira status name (case-insensitive) -> LV workflow state, e.g. { "Dev Ready": "in_dev" }.
+  // Checked before the built-in status-name table (see integrations/tickets/jira-mapping.ts).
+  status_map: z
+    .record(z.string(), z.enum(["todo", "in_dev", "in_review", "done", "cancelled"]))
+    .optional(),
+  // Custom field ids (e.g. "customfield_10050"). Unset: feature IDs come from labels matching
+  // `F\d+` and UI design references are not captured.
+  feature_id_field: z.string().optional(),
+  ui_design_field: z.string().optional(),
+  // Where a ticket's feature ID comes from. "label" (default): `feature_id_field` / labels matching
+  // `F\d+`. "epic": the key of the ticket's Epic (e.g. "KAN-5"), falling back to the label/field
+  // rule when the ticket has no Epic.
+  feature_id_source: z.enum(["label", "epic"]).optional(),
+  // Company-managed (classic) projects only: custom field id of "Epic Link" (e.g. "customfield_10014").
+  // Team-managed and newer company-managed projects expose the Epic through `parent` and need no setting.
+  epic_link_field: z.string().optional(),
+});
+export type JiraConfig = z.infer<typeof JiraConfigSchema>;
+
 export const ModelsConfigSchema = z.object({
   bootstrap: z.string().optional(),
 });
@@ -136,8 +164,14 @@ export const TracingConfigSchema = z.object({
 });
 export type TracingConfig = z.infer<typeof TracingConfigSchema>;
 
+// Which ticket system `lv start` reads tickets from and writes status back to.
+export const TICKET_SOURCES = ["lark", "jira"] as const;
+export type TicketSourceName = (typeof TICKET_SOURCES)[number];
+
 export const ConfigSchema = z.object({
-  lark: LarkConfigSchema,
+  ticket_source: z.enum(TICKET_SOURCES).default("lark"),
+  // Required when `ticket_source` is "lark" (the default) — enforced by the refinement below.
+  lark: LarkConfigSchema.optional(),
   default_branch: z.string().default("main"),
   model: z.string().default("openai/gpt-4o"),
   models: ModelsConfigSchema.optional(),
@@ -170,13 +204,40 @@ export const ConfigSchema = z.object({
   scan_skip_dirs: z.array(z.string()).optional(),
   lark_app_id: z.string().optional(),
   lark_app_secret: z.string().optional(),
+  jira: JiraConfigSchema.optional(),
+  jira_email: z.string().optional(),
+  jira_api_token: z.string().optional(),
   openai_api_key: z.string().optional(),
   anthropic_api_key: z.string().optional(),
   // Language (e.g. "Vietnamese", "English") that generated artifact prose — both OpenSpec
   // workflow output and `lv bootstrap`'s own docs — should be written in. Free text, passed
   // through to the LLM as-is; unset means no language constraint (current behavior).
   output_language: z.string().optional(),
+}).superRefine((cfg, ctx) => {
+  if (cfg.ticket_source === "lark" && !cfg.lark) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["lark"],
+      message: 'the "lark" block is required when ticket_source is "lark"',
+    });
+  }
+  if (cfg.ticket_source === "jira" && !cfg.jira) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["jira"],
+      message: 'the "jira" block is required when ticket_source is "jira"',
+    });
+  }
 });
 export type Config = z.infer<typeof ConfigSchema>;
+export type LarkConfig = z.infer<typeof LarkConfigSchema>;
+
+/** The `lark:` block, or a clear error when a Lark-only code path runs without one. */
+export function requireLarkConfig(config: Config): LarkConfig {
+  if (!config.lark) {
+    throw new Error('Lark is not configured — add a "lark" block to .lv.yaml (or set ticket_source: lark).');
+  }
+  return config.lark;
+}
 
 export const LV_VERSION = "0.1.0";

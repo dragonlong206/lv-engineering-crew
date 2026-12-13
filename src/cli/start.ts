@@ -13,6 +13,7 @@ import {
   renderBranchName,
   slugify,
   resolveBaseBranch,
+  normalizeTicketId,
 } from "../engine/branch-naming.js";
 import { allocateFeatureIds } from "../engine/feature-id.js";
 import {
@@ -25,7 +26,7 @@ import { analyzeTaskComplexity } from "../engine/task-splitting.js";
 import { findBigFeatureBranch } from "../engine/big-feature.js";
 import { mergeParentContext } from "../engine/parent-context.js";
 import { generateFeatureDocsPlaceholder } from "./bootstrap.js";
-import { createLarkTicketSource } from "../integrations/tickets/lark-ticket-source.js";
+import { createTicketSource } from "../integrations/tickets/create-ticket-source.js";
 import type { Ticket } from "../integrations/tickets/types.js";
 import {
   printInfo,
@@ -71,6 +72,9 @@ async function startFromTicket(
   const config = loadConfig();
   const repoRoot = getRepoRoot();
 
+  // Jira keys are always upper-case; normalize before any branch/state lookup so `abc-1` finds `ABC-1`'s branch and state.
+  ticketId = normalizeTicketId(config, ticketId);
+
   const branchType = opts.type ?? config.default_branch_type;
   const baseBranch = resolveBaseBranch(config, branchType);
 
@@ -83,8 +87,11 @@ async function startFromTicket(
   if (existing.action === "resumed") return;
   const existingBranchName = existing.existingBranchName;
 
-  const source = createLarkTicketSource(config);
+  const selected = createTicketSource(config);
+  const source = selected.source;
   const ticket = await source.fetch(ticketId);
+  // Use the ticket system's canonical ID (e.g. Jira returns `ABC-1` for a typed `abc-1`) for the branch, change dir and state.
+  if (ticket.id !== ticketId && ticket.id.toLowerCase() === ticketId.toLowerCase()) ticketId = ticket.id;
 
   if (config.task_splitting?.enabled !== false) {
     const thresholdHours = config.task_splitting?.threshold_hours ?? 4;
@@ -296,15 +303,19 @@ async function startFromTicket(
   // a direct Lark call (not through `TicketSource`) — it syncs feature docs, not ticket state,
   // and reuses `source`'s already-fetched tenant token rather than fetching a second one.
   const featureRecordIds = new Map<string, string>();
-  for (const featureId of featureIds) {
-    const recordId = await syncFeatureToLarkTable(
-      config,
-      await source.getAccessToken(),
-      featureId,
-      newFeatureTitles.get(featureId) ?? ticket.title,
-      ticket.projectRefs,
-    );
-    if (recordId) featureRecordIds.set(featureId, recordId);
+  // Jira has no Features-table equivalent, so this step is Lark-only.
+  if (selected.kind === "lark") {
+    const larkSource = selected.source;
+    for (const featureId of featureIds) {
+      const recordId = await syncFeatureToLarkTable(
+        config,
+        await larkSource.getAccessToken(),
+        featureId,
+        newFeatureTitles.get(featureId) ?? ticket.title,
+        ticket.projectRefs,
+      );
+      if (recordId) featureRecordIds.set(featureId, recordId);
+    }
   }
 
   if (ticketHadNoFeatureId && featureIds.length > 0) {

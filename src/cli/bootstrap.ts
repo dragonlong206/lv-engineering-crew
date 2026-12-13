@@ -16,7 +16,7 @@ import { getTenantAccessToken, syncFeatureToLarkTable } from "../tools/lark.js";
 import { currentBranch } from "../integrations/git/client.js";
 import { matchBranch } from "../engine/branch-naming.js";
 import { markFeatureRefreshed, stateExists } from "../engine/state-io.js";
-import type { Config } from "../types.js";
+import { requireLarkConfig, type Config } from "../types.js";
 
 export interface BootstrapScanHint {
   name?: string;
@@ -38,7 +38,10 @@ async function syncNewFeatureToLark(
   featureId: string,
   title: string,
 ): Promise<void> {
-  if (!config.lark.features_table_id || !config.lark.sync_new_features) return;
+  // Lark Features-table sync only applies to Lark-backed repos.
+  if (config.ticket_source !== "lark") return;
+  const lark = requireLarkConfig(config);
+  if (!lark.features_table_id || !lark.sync_new_features) return;
   if (!config.lark_app_id || !config.lark_app_secret) {
     printWarn(
       `Skipping Lark Features table sync for '${featureId}': missing lark_app_id/lark_app_secret.`,
