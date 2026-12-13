@@ -88,7 +88,7 @@ jira:
   deployment: cloud   # cloud | server (Data Center)
   # project_key: ABC
 ```
- Full options (branch naming, scan paths, sub-ticket fields, ...) are in [Configuration](docs/guides/configuration.md).
+Full options (branch naming, scan paths, sub-ticket fields, ...) are in [Configuration](docs/guides/configuration.md).
 
 ## What LV adds to your repo
 
