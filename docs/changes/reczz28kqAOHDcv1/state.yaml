@@ -9,8 +9,8 @@ feature_ids:
 branch: feature/reczz28kqAOHDcv1-jira-auth-and-configuration
 created_at: '2026-12-13T00:56:11.958Z'
 lv_version: 0.1.0
-openspec_changes: []
-base_branch: feature/reczz28kq9LatlN9-add-jira-integration-support
+openspec_changes:
+  - jira-auth-config
 parent:
   ticket_id: reczz28kq9LatlN9
   title: Add Jira integration support
@@ -18,3 +18,4 @@ parent:
     Implement Jira ticket system support, including
     authentication/configuration, ticket lookup/sync, and any required mapping
     to LV Crew’s existing ticket model and workflows.
+base_branch: feature/reczz28kq9LatlN9-add-jira-integration-support

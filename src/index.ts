@@ -77,6 +77,16 @@ program
     await runLink(openspecChangeName).catch(die);
   });
 
+const jira = program.command('jira').description('Jira integration commands');
+
+jira
+  .command('check')
+  .description('Validate Jira configuration, credentials and project access')
+  .action(async () => {
+    const { runJiraCheck } = await import('./cli/jira.js');
+    await runJiraCheck().catch(die);
+  });
+
 function die(err: unknown): void {
   console.error('Error:', err instanceof Error ? err.message : String(err));
   process.exit(1);

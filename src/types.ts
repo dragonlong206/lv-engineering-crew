@@ -105,6 +105,18 @@ export const LarkConfigSchema = z.object({
   order_field: z.string().optional(),
 });
 
+// Jira connection settings (non-secret). Credentials live in top-level `jira_email` /
+// `jira_api_token` keys on ConfigSchema so they can sit in `.lv.local.yaml` or env vars.
+// `deployment` picks both the auth scheme and REST API version: `cloud` = Basic (email + API
+// token) on API v3; `server` (Server/Data Center) = Bearer personal access token on API v2.
+export const JiraConfigSchema = z.object({
+  base_url: z.string().url(),
+  deployment: z.enum(["cloud", "server"]).default("cloud"),
+  // Optional project key; when set, `lv jira check` also verifies access to it.
+  project_key: z.string().optional(),
+});
+export type JiraConfig = z.infer<typeof JiraConfigSchema>;
+
 export const ModelsConfigSchema = z.object({
   bootstrap: z.string().optional(),
 });
@@ -170,6 +182,9 @@ export const ConfigSchema = z.object({
   scan_skip_dirs: z.array(z.string()).optional(),
   lark_app_id: z.string().optional(),
   lark_app_secret: z.string().optional(),
+  jira: JiraConfigSchema.optional(),
+  jira_email: z.string().optional(),
+  jira_api_token: z.string().optional(),
   openai_api_key: z.string().optional(),
   anthropic_api_key: z.string().optional(),
   // Language (e.g. "Vietnamese", "English") that generated artifact prose — both OpenSpec

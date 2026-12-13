@@ -81,3 +81,23 @@ export OPENAI_API_KEY=sk-xxx
 Env vars take priority over `.lv.local.yaml`.
 
 `lark_app_id`/`lark_app_secret` come from a custom app on the Lark Open Platform (open.larksuite.com → your app → Credentials & Basic Info), added as a collaborator on the target Base with Bitable read permission. `lv start` exchanges them for a short-lived `tenant_access_token` per request via the [internal tenant access token API](https://open.larksuite.com/document/server-docs/getting-started/api-access-token/auth-v3/tenant_access_token_internal) — no long-lived token to manage or rotate.
+
+## 3. Jira (optional)
+
+Connection settings go in `.lv.yaml`; credentials in `.lv.local.yaml` (or `JIRA_EMAIL` / `JIRA_API_TOKEN` env vars).
+
+```yaml
+# .lv.yaml
+jira:
+  base_url: https://acme.atlassian.net   # required
+  deployment: cloud                       # cloud (default) | server (Server/Data Center)
+  # project_key: ABC                      # optional; `lv jira check` also verifies access
+```
+
+```yaml
+# .lv.local.yaml
+jira_email: you@example.com   # Jira Cloud only
+jira_api_token: xxx           # Cloud: API token; Server/DC: personal access token
+```
+
+`cloud` uses HTTP Basic (email + API token) against REST API v3; `server` uses a Bearer personal access token against API v2. Run `lv jira check` to validate the setup — it reports configuration, credentials (authenticated user) and, if `project_key` is set, project access, and exits non-zero on any failure.
