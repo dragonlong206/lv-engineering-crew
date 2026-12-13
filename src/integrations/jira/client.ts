@@ -1,4 +1,5 @@
 import type { Config } from '../../types.js';
+import type { JiraCredentials } from '../../tools/jira.js';
 
 /** Thrown when Jira settings/credentials are missing. `missing` names every absent setting. */
 export class JiraConfigError extends Error {
@@ -58,6 +59,21 @@ export function resolveJiraAuth(config: Config): JiraAuth {
     baseUrl: jira.base_url.replace(/\/+$/, ''),
     apiVersion: isServer ? 2 : 3,
     headers: { Authorization: authorization, Accept: 'application/json' },
+  };
+}
+
+/**
+ * Credentials in the shape `src/tools/jira.ts` takes. Cloud sends `email` (Basic auth, API v3);
+ * Server/DC omits it so the sync layer sends a Bearer PAT (API v2). Throws `JiraConfigError`.
+ */
+export function resolveJiraCredentials(config: Config): JiraCredentials {
+  const auth = resolveJiraAuth(config);
+  const isServer = config.jira!.deployment === 'server';
+  return {
+    baseUrl: auth.baseUrl,
+    email: isServer ? undefined : (config.jira_email ?? process.env.JIRA_EMAIL),
+    token: (config.jira_api_token ?? process.env.JIRA_API_TOKEN)!,
+    apiVersion: isServer ? '2' : '3',
   };
 }
 

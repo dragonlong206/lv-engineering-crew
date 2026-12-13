@@ -1,0 +1,68 @@
+import type { Config } from '../../types.js';
+import type { Ticket, TicketSource } from './types.js';
+import { resolveJiraCredentials } from '../jira/client.js';
+import {
+  fetchJiraTicket,
+  downloadJiraAttachments,
+  transitionJiraIssue,
+  type JiraTicket,
+} from '../../tools/jira.js';
+import { mapJiraIssueToTicket, mapWorkflowStateToJiraStatuses } from './jira-mapping.js';
+import { printWarn, printSuccess } from '../../cli/helpers.js';
+
+/** What this source stashes on `Ticket.raw` — read back only by this same source's own methods. */
+interface JiraRaw {
+  issue: unknown;
+}
+
+/**
+ * `TicketSource` backed by Jira. Config/credentials come from `resolveJiraCredentials()`, issues
+ * are fetched by `tools/jira.ts` and converted to the source-agnostic `Ticket` by
+ * `mapJiraIssueToTicket()`. Jira has no Feature ID column, so feature IDs are read from labels
+ * (default `F\d+`) and `updateFeatureId` is a no-op; sub-ticket creation is not supported yet.
+ * Not selected by `lv start` yet — that needs a config-driven ticket-source selector.
+ */
+export function createJiraTicketSource(config: Config): TicketSource {
+  const creds = () => resolveJiraCredentials(config);
+
+  return {
+    async fetch(ticketId: string): Promise<Ticket> {
+      const jiraTicket: JiraTicket = await fetchJiraTicket(ticketId, creds());
+      const ticket = mapJiraIssueToTicket({ key: jiraTicket.id, fields: jiraTicket.rawFields });
+      // `rawFields` is the full field set; keep it so write-backs can see the original issue.
+      return { ...ticket, raw: { issue: { key: jiraTicket.id, fields: jiraTicket.rawFields } } satisfies JiraRaw };
+    },
+
+    async downloadAttachments(ticket, destDir) {
+      return downloadJiraAttachments(
+        ticket.attachments.map((a) => ({ id: a.fileToken, name: a.name, contentUrl: a.fileToken })),
+        destDir,
+        creds(),
+      );
+    },
+
+    async updateFeatureId() {
+      // Jira has no Feature ID column to write back to; feature IDs live in labels.
+    },
+
+    async updateStatus(ticket) {
+      for (const name of mapWorkflowStateToJiraStatuses('in_dev')) {
+        try {
+          await transitionJiraIssue(ticket.id, name, creds());
+          printSuccess(`Updated Jira issue ${ticket.id} status to "${name}".`);
+          return;
+        } catch {
+          // try the next candidate status name
+        }
+      }
+      printWarn(`Could not move Jira issue ${ticket.id} to an in-development status; leaving it unchanged.`);
+    },
+
+    async createSubtickets(_parent, subtasks) {
+      return {
+        created: [],
+        failed: subtasks.map((s) => ({ title: s.title, error: 'Creating sub-tickets in Jira is not supported yet' })),
+      };
+    },
+  };
+}

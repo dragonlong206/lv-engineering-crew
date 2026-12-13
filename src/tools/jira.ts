@@ -203,7 +203,7 @@ export function normalizeJiraIssue(issue: JiraRecord, mapping: JiraFieldMapping 
 }
 
 function requestedFields(mapping: JiraFieldMapping): string[] {
-  const base = ['summary', 'description', 'status', 'parent', 'attachment'];
+  const base = ['summary', 'description', 'status', 'parent', 'attachment', 'labels', 'project'];
   for (const f of [mapping.featureIdField, mapping.uiDesignField, mapping.parentField]) {
     if (f) base.push(f);
   }
