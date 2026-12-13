@@ -13,6 +13,7 @@ import {
   renderBranchName,
   slugify,
   resolveBaseBranch,
+  normalizeTicketId,
 } from "../engine/branch-naming.js";
 import { allocateFeatureIds } from "../engine/feature-id.js";
 import {
@@ -72,7 +73,7 @@ async function startFromTicket(
   const repoRoot = getRepoRoot();
 
   // Jira keys are always upper-case; normalize before any branch/state lookup so `abc-1` finds `ABC-1`'s branch and state.
-  if (config.ticket_source === "jira") ticketId = ticketId.trim().toUpperCase();
+  ticketId = normalizeTicketId(config, ticketId);
 
   const branchType = opts.type ?? config.default_branch_type;
   const baseBranch = resolveBaseBranch(config, branchType);

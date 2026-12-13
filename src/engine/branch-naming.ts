@@ -18,6 +18,14 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Canonical form of a user-typed ticket ID for branch/state lookups. Jira keys are always
+ * upper-case (`abc-1` -> `ABC-1`); Lark record IDs are case-sensitive and left untouched.
+ */
+export function normalizeTicketId(config: Config, ticketId: string): string {
+  return config.ticket_source === 'jira' ? ticketId.trim().toUpperCase() : ticketId;
+}
+
 /** Lowercase, ASCII, hyphen-separated slug for embedding a ticket title in a branch name. */
 export function slugify(text: string, maxLength = 50): string {
   const slug = text
