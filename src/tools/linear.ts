@@ -164,10 +164,17 @@ export async function downloadLinearAttachments(
   const used = new Set<string>();
   for (const file of files) {
     try {
-      const filename = dedupeFilename(sanitizeFilename(file.name), used);
-      used.add(filename);
       const response = await fetch(file.url, { headers: { Authorization: buildLinearAuthHeader(creds) } });
       if (!response.ok) throw new Error(`Linear download error ${response.status} for ${file.name}`);
+      // Upload URLs carry no file name; when ours has no extension, borrow the served one.
+      let name = file.name;
+      if (!path.extname(name)) {
+        const served = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(response.headers.get('content-disposition') ?? '')?.[1];
+        const ext = served ? path.extname(decodeURIComponent(served)) : '';
+        if (ext) name += ext;
+      }
+      const filename = dedupeFilename(sanitizeFilename(name), used);
+      used.add(filename);
       fs.writeFileSync(path.join(destDir, filename), Buffer.from(await response.arrayBuffer()));
       downloaded.push(filename);
     } catch (err) {

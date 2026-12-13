@@ -39,9 +39,18 @@ export function mapLinearState(
   return TYPE_TO_STATE[state.type] ?? 'todo';
 }
 
-/** Files uploaded into a markdown description live on `uploads.linear.app`; returns each with a file name. */
+/**
+ * Files uploaded into a markdown description live on `uploads.linear.app`. Their URLs carry no
+ * file name (the last segment is an id), so the name comes from the markdown link or image text
+ * (`[spec.pdf](url)`), falling back to that segment.
+ */
 export function extractUploadedFiles(description: string | null | undefined): { name: string; url: string }[] {
   if (!description) return [];
+  const labels = new Map<string, string>();
+  for (const m of description.matchAll(/!?\[([^\]]*)\]\((https:\/\/uploads\.linear\.app\/[^\s)]+)\)/g)) {
+    const url = m[2].replace(/[.,;:!?]+$/, '');
+    if (m[1].trim() && !labels.has(url)) labels.set(url, m[1].trim());
+  }
   const seen = new Set<string>();
   const out: { name: string; url: string }[] = [];
   for (const m of description.matchAll(/https:\/\/uploads\.linear\.app\/[^\s)<>"']+/g)) {
@@ -55,7 +64,7 @@ export function extractUploadedFiles(description: string | null | undefined): { 
     } catch {
       // keep the raw segment
     }
-    out.push({ name: name || 'attachment', url });
+    out.push({ name: labels.get(url) ?? (name || 'attachment'), url });
   }
   return out;
 }

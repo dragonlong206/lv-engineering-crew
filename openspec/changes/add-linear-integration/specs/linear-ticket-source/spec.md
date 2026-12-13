@@ -38,8 +38,12 @@ The system SHALL treat Linear link attachments whose URL host is `figma.com` as 
 - **THEN** `uiDesignRefs` contains that URL
 
 #### Scenario: Uploaded file
-- **WHEN** the description embeds `https://uploads.linear.app/<id>/<id>/spec.pdf`
-- **THEN** the ticket has an attachment named `spec.pdf` and `lv start` downloads it into the change's attachments directory
+- **WHEN** the description embeds `[spec.pdf](https://uploads.linear.app/<id>/<id>/<id>)`
+- **THEN** the ticket has an attachment named `spec.pdf` (the markdown link text, since upload URLs carry no file name) and `lv start` downloads it into the change's attachments directory
+
+#### Scenario: Uploaded file without link text
+- **WHEN** the description embeds a bare `https://uploads.linear.app/...` URL and the served file has a `Content-Disposition` file name
+- **THEN** the attachment is saved with that file's extension added to its URL-derived name
 
 #### Scenario: Download failure
 - **WHEN** one attachment cannot be downloaded
