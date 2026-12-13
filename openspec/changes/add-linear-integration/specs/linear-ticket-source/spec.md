@@ -84,7 +84,7 @@ The system SHALL, on `lv start`, move the issue to a started-type workflow state
 - **THEN** a warning including Linear's message is printed and `lv start` continues
 
 ### Requirement: Sub-issue creation
-The system SHALL create one Linear sub-issue per suggested sub-task under the parent issue, in the parent's team, with the suggested title and description and the parent's labels, collecting a per-sub-task failure instead of aborting.
+The system SHALL create one Linear sub-issue per suggested sub-task under the parent issue, in the parent's team, with the suggested title and description and the parent's labels (except the `linear.feature_parent_label` label), collecting a per-sub-task failure instead of aborting.
 
 #### Scenario: Sub-issues created
 - **WHEN** a confirmed split suggests three sub-tasks
