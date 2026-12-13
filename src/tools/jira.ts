@@ -73,6 +73,22 @@ function apiRoot(creds: JiraCredentials): string {
 }
 
 /** Performs one authenticated request. Error messages never include credentials. */
+/** Prefers Jira's own `errorMessages` / `errors` over the raw JSON body. */
+function jiraErrorText(raw: string): string {
+  try {
+    const body = JSON.parse(raw) as { errorMessages?: unknown; errors?: unknown; message?: unknown };
+    const msgs = [
+      ...(Array.isArray(body.errorMessages) ? body.errorMessages : []),
+      ...Object.values((body.errors && typeof body.errors === 'object' ? body.errors : {}) as Record<string, unknown>),
+      ...(typeof body.message === 'string' ? [body.message] : []),
+    ].filter((m): m is string => typeof m === 'string' && m.length > 0);
+    if (msgs.length) return msgs.join('; ');
+  } catch {
+    // not JSON — fall through to the raw text
+  }
+  return raw;
+}
+
 async function jiraRequest(
   creds: JiraCredentials,
   what: string,
@@ -89,8 +105,10 @@ async function jiraRequest(
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
   if (!response.ok) {
-    const text = (await response.text().catch(() => '')).slice(0, 300);
-    throw new Error(`Jira API error ${response.status} for ${what}: ${text}`);
+    const raw = (await response.text().catch(() => '')).slice(0, 300);
+    const text = jiraErrorText(raw);
+    const hint = response.status === 401 || response.status === 403 ? ' — run `lv jira check` to verify jira_email / jira_api_token and permissions' : '';
+    throw new Error(`Jira API error ${response.status} for ${what}: ${text}${hint}`);
   }
   return response;
 }
@@ -354,7 +372,8 @@ function findSubtaskType(projectKey: string, creds: JiraCredentials) {
       .then((r) => r.json() as Promise<{ issueTypes?: { id: string; name: string; subtask?: boolean }[] }>)
       .then((project) => project.issueTypes?.find((t) => t.subtask));
     subtaskTypeCache.set(cacheKey, hit);
-    hit.catch(() => subtaskTypeCache.delete(cacheKey)); // never cache a failure
+    // Never cache a failure or a project with no sub-task type (it may be enabled mid-session).
+    hit.then((t) => { if (!t) subtaskTypeCache.delete(cacheKey); }, () => subtaskTypeCache.delete(cacheKey));
   }
   return hit;
 }

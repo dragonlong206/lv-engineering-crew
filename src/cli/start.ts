@@ -86,6 +86,8 @@ async function startFromTicket(
   const selected = createTicketSource(config);
   const source = selected.source;
   const ticket = await source.fetch(ticketId);
+  // Use the ticket system's canonical ID (e.g. Jira returns `ABC-1` for a typed `abc-1`) for the branch, change dir and state.
+  if (ticket.id !== ticketId && ticket.id.toLowerCase() === ticketId.toLowerCase()) ticketId = ticket.id;
 
   if (config.task_splitting?.enabled !== false) {
     const thresholdHours = config.task_splitting?.threshold_hours ?? 4;

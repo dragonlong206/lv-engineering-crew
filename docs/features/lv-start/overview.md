@@ -11,7 +11,7 @@ The command supports two entry modes:
 
 Ticket-backed starts fetch the ticket from Lark Base, run a pre-branch complexity analysis that can offer to split an oversized ticket into linked sub-tickets (see below), use the ticket title in the branch name, persist ticket metadata in state, inherit a linked parent ticket's context when the ticket is a sub-task (see below), and can optionally sync newly allocated feature IDs back to the ticket. They can also update the ticket status to the configured in-dev value. Description-backed starts skip Lark, derive a short title from the first line of the description, and use that as the basis for the change ID, branch name, and persisted state.
 
-`src/cli/start.ts` itself is now a thin orchestrator: it composes a `TicketSource` abstraction, a feature-matching module, a task-splitting module, and a branch-resolution module rather than doing ticket I/O, LLM calls, and interactive branch-resume prompting inline. This was a SOLID-focused internal refactor (no change to any of the externally observable behavior described in this paragraph) done specifically to make it possible to plug in a ticket system other than Lark without touching `lv start`'s own control flow — only Lark is actually wired up today.
+`src/cli/start.ts` itself is now a thin orchestrator: it composes a `TicketSource` abstraction, a feature-matching module, a task-splitting module, and a branch-resolution module rather than doing ticket I/O, LLM calls, and interactive branch-resume prompting inline. This was a SOLID-focused internal refactor (no change to any of the externally observable behavior described in this paragraph) done specifically to make it possible to plug in a ticket system other than Lark without touching `lv start`'s own control flow. Lark and Jira are both wired up, selected by `.lv.yaml`'s `ticket_source` through `createTicketSource()`.
 
 ## Main components
 
@@ -70,7 +70,7 @@ Ticket-backed starts fetch the ticket from Lark Base, run a pre-branch complexit
 - If a matching branch already exists, `lv start` can resume on it instead of creating a new branch.
 - Ticket starts can capture UI design references and downloaded attachments in state when the relevant Lark columns are configured.
 - Parent-context inheritance needs `lark.subtask_parent_field` set to a Bitable Link field on the ticket table. Only the direct parent is followed (not a grandparent), it is skipped for a ticket being split, and it never writes to Lark. The parent's title/description go into a separate `parent` block, never into `description`, which stays the sub-task's own scope; the generated `/opsx:propose` workflow is patched (by `lv init`) to treat `parent` as background only. Because `.lv.local.yaml`'s `lark:` block replaces `.lv.yaml`'s wholesale (shallow merge), the field must be set in whichever file actually supplies `lark:`.
-- Only Lark is wired up as a `TicketSource` today; adding a second ticket system means implementing the interface (including `createSubtickets()`) and swapping (or switching on) the one construction call in `startFromTicket()` — no config-driven source selection exists yet.
+- Lark and Jira are the `TicketSource` implementations, chosen by `ticket_source` (`lark` default | `jira`) in `createTicketSource()`; adding another ticket system means implementing the interface (including `createSubtickets()`) and adding it to that selector.
 
 ## Current state of the code
 

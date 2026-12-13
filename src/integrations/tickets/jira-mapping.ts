@@ -210,9 +210,18 @@ function adfToPlain(node: AdfNode, listPrefix = ''): string {
       return String(node.attrs?.text ?? '');
     case 'inlineCard':
       return String(node.attrs?.url ?? '');
+    case 'emoji':
+      return String(node.attrs?.text ?? node.attrs?.shortName ?? '');
+    case 'rule':
+      return '---\n\n';
+    case 'codeBlock':
+      return '```' + String(node.attrs?.language ?? '') + '\n' + inline().replace(/\n+$/, '') + '\n```\n\n';
+    case 'table':
+      return kids.map((k) => adfToPlain(k).trim()).join('\n') + '\n\n';
+    case 'tableRow':
+      return kids.map((k) => adfToPlain(k).trim().replace(/\s*\n+\s*/g, ' ')).join(' | ');
     case 'paragraph':
     case 'heading':
-    case 'codeBlock':
       return inline() + '\n\n';
     case 'bulletList':
     case 'orderedList': {
