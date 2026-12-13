@@ -30,6 +30,25 @@ The system SHALL take the ticket's feature IDs from the issue's labels whose nam
 - **WHEN** `linear.feature_id_label_pattern` is `^feat-\d+$` and the issue has label `feat-12`
 - **THEN** `featureIds` is `["feat-12"]`
 
+### Requirement: Feature ID from a feature-labelled issue
+When `linear.feature_parent_label` is set, the system SHALL add the identifier of the nearest issue carrying that label (compared case-insensitively) to the ticket's feature IDs, checking the ticket itself first and then its ancestors. Sub-issues created by `lv start` SHALL NOT copy that label from the parent.
+
+#### Scenario: Ancestor carries the label
+- **WHEN** `feature_parent_label` is `Feature`, issue `LV-7` has no such label and its parent `LV-2` does
+- **THEN** `featureIds` contains `LV-2`
+
+#### Scenario: Issue itself carries the label
+- **WHEN** `feature_parent_label` is `Feature` and issue `LV-2` has label `feature`
+- **THEN** `featureIds` contains `LV-2`
+
+#### Scenario: Not configured
+- **WHEN** `feature_parent_label` is unset
+- **THEN** only labels matching the feature ID pattern contribute feature IDs
+
+#### Scenario: Sub-issue creation
+- **WHEN** the parent has labels `Feature` and `backend` and sub-issues are created
+- **THEN** the sub-issues get `backend` but not `Feature`
+
 ### Requirement: Attachments and UI design references
 The system SHALL treat Linear link attachments whose URL host is `figma.com` as UI design references, and files uploaded into the issue description (URLs on `uploads.linear.app`) as downloadable ticket attachments named by their file name, downloaded with the API key and with de-duplicated, sanitized file names. Failures SHALL be collected per file rather than aborting.
 

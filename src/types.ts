@@ -145,6 +145,9 @@ export const LinearConfigSchema = z.object({
     .optional(),
   // Regex source matching issue labels that are feature IDs. Default `^F\d+$`.
   feature_id_label_pattern: z.string().optional(),
+  // Label name (case-insensitive, e.g. "Feature") marking an issue as a feature. The nearest issue
+  // carrying it, the ticket itself first, then its ancestors, supplies the feature ID (its identifier).
+  feature_parent_label: z.string().optional(),
   // GraphQL endpoint; override for tests or a proxy.
   api_url: z.string().url().default("https://api.linear.app/graphql"),
 });

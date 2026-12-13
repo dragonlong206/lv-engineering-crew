@@ -23,6 +23,7 @@ export function createLinearTicketSource(config: Config): TicketSource {
   const mappingConfig: LinearMappingConfig = {
     statusMap: linear?.status_map,
     featureIdLabelPattern: linear?.feature_id_label_pattern,
+    featureParentLabel: linear?.feature_parent_label,
   };
   const issueOf = (ticket: Ticket) => ticket.raw as LinearIssue;
 
@@ -65,6 +66,9 @@ export function createLinearTicketSource(config: Config): TicketSource {
       const created: { id: string; title: string }[] = [];
       const failed: { title: string; error: string }[] = [];
       const issue = issueOf(parent);
+      // The feature marker must not be copied, or every sub-issue would become its own feature.
+      const featureLabel = linear?.feature_parent_label?.trim().toLowerCase();
+      const labelIds = issue.labels?.nodes.filter((l) => l.name.trim().toLowerCase() !== featureLabel).map((l) => l.id);
       for (const s of subtasks) {
         try {
           if (!issue.team?.id) throw new Error('parent issue has no team');
@@ -74,7 +78,7 @@ export function createLinearTicketSource(config: Config): TicketSource {
               parentId: issue.id,
               title: s.title,
               description: s.description,
-              labelIds: issue.labels?.nodes.map((l) => l.id),
+              labelIds,
             },
             creds(),
           );

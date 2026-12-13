@@ -29,4 +29,5 @@
 - [x] 6.1 Run `npx tsc --noEmit` and `npm run build`.
 - [x] 6.2 Write a scratch script that runs a local mock Linear GraphQL server and exercises every scenario named above (the repo has no automated test framework, so scenarios are checked by script rather than by introducing one); run `lv linear check` and `lv start ENG-1` end to end against it, including a no-`lark:` config.
 - [x] 6.3 Regress Lark-only and Jira configs: they load and behave as before.
+- [x] 6.5 Add `linear.feature_parent_label`: nearest labelled issue (self, then ancestors) supplies a feature ID; sub-issues do not inherit that label. Covers "Feature ID from a feature-labelled issue" scenarios.
 - [ ] 6.4 If a Linear API key is available, run `lv linear check` and `lv start` against a real workspace and remove any issues the test created.

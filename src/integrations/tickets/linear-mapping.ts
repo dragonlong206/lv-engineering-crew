@@ -1,5 +1,5 @@
 import type { Ticket } from './types.js';
-import type { LinearIssue } from '../../tools/linear.js';
+import type { LinearAncestor, LinearIssue } from '../../tools/linear.js';
 import type { LvWorkflowState } from './jira-mapping.js';
 
 /**
@@ -12,6 +12,8 @@ export interface LinearMappingConfig {
   statusMap?: Record<string, LvWorkflowState>;
   /** Regex source matching labels that are feature IDs. Default `^F\d+$`. */
   featureIdLabelPattern?: string;
+  /** Label name (case-insensitive) marking a feature issue; its identifier becomes a feature ID. */
+  featureParentLabel?: string;
 }
 
 export const DEFAULT_FEATURE_ID_LABEL_PATTERN = '^F\\d+$';
@@ -78,9 +80,24 @@ function isFigmaUrl(url: string): boolean {
   }
 }
 
+/** Identifier of the nearest issue (the issue itself first, then its ancestors) carrying `label`. */
+export function findFeatureIssue(
+  issue: { identifier: string; labels?: { nodes: { name: string }[] }; parent?: LinearAncestor | null },
+  label: string | undefined,
+): string | undefined {
+  const want = label?.trim().toLowerCase();
+  if (!want) return undefined;
+  for (let node: typeof issue | null | undefined = issue; node; node = node.parent) {
+    if ((node.labels?.nodes ?? []).some((l) => l.name.trim().toLowerCase() === want)) return node.identifier;
+  }
+  return undefined;
+}
+
 export function mapLinearIssueToTicket(issue: LinearIssue, config: LinearMappingConfig = {}): Ticket {
   const re = new RegExp(config.featureIdLabelPattern ?? DEFAULT_FEATURE_ID_LABEL_PATTERN);
   const featureIds = [...new Set((issue.labels?.nodes ?? []).map((l) => l.name).filter((n) => re.test(n)))];
+  const featureIssue = findFeatureIssue(issue, config.featureParentLabel);
+  if (featureIssue && !featureIds.includes(featureIssue)) featureIds.push(featureIssue);
   const uiDesignRefs = [...new Set((issue.attachments?.nodes ?? []).map((a) => a.url).filter(isFigmaUrl))];
   return {
     id: issue.identifier,

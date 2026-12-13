@@ -5,7 +5,7 @@ Defines how LV Crew is configured to reach Linear, how it authenticates, and how
 ## ADDED Requirements
 
 ### Requirement: Linear connection settings
-The system SHALL accept an optional `linear` block in `.lv.yaml` with optional `team_key`, `status_map`, `feature_id_label_pattern` and `api_url` (default `https://api.linear.app/graphql`). Config loading SHALL fail with a clear error when the block is present but invalid, and SHALL be unaffected when the block is absent.
+The system SHALL accept an optional `linear` block in `.lv.yaml` with optional `team_key`, `status_map`, `feature_id_label_pattern`, `feature_parent_label` and `api_url` (default `https://api.linear.app/graphql`). Config loading SHALL fail with a clear error when the block is present but invalid, and SHALL be unaffected when the block is absent.
 
 #### Scenario: Valid linear block
 - **WHEN** `.lv.yaml` contains `linear: { team_key: "ENG" }`

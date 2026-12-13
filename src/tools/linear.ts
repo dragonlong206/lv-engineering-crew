@@ -62,6 +62,13 @@ export async function linearRequest<T = Record<string, unknown>>(
 // Issues
 // ---------------------------------------------------------------------------------------------
 
+/** An ancestor issue; `parent` is only populated down to a fixed depth (see ISSUE_FIELDS). */
+export interface LinearAncestor {
+  identifier: string;
+  labels?: { nodes: { name: string }[] };
+  parent?: LinearAncestor | null;
+}
+
 export interface LinearIssue {
   id: string;
   identifier: string;
@@ -69,15 +76,19 @@ export interface LinearIssue {
   description?: string | null;
   state?: { id: string; name: string; type: string } | null;
   team?: { id: string; key: string } | null;
-  parent?: { identifier: string } | null;
+  parent?: LinearAncestor | null;
   labels?: { nodes: { id: string; name: string }[] };
   attachments?: { nodes: { url: string; title?: string | null }[] };
 }
 
+const ANCESTOR_LEVEL = 'identifier labels { nodes { name } }';
+// Up to five ancestor levels, enough for any realistic Linear hierarchy.
+const ANCESTOR_FIELDS = [1, 2, 3, 4].reduce((inner) => `${ANCESTOR_LEVEL} parent { ${inner} }`, ANCESTOR_LEVEL);
+
 const ISSUE_FIELDS = `id identifier title description
   state { id name type }
   team { id key }
-  parent { identifier }
+  parent { ${ANCESTOR_FIELDS} }
   labels { nodes { id name } }
   attachments { nodes { url title } }`;
 

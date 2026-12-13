@@ -127,6 +127,7 @@ linear:
   # status_map:                           # Linear workflow state name -> LV state (todo|in_dev|in_review|done|cancelled)
   #   Doing: in_dev
   # feature_id_label_pattern: "^F\\d+$"   # labels that are feature IDs (default: F followed by digits)
+  # feature_parent_label: "Feature"   # issues (or their ancestors) with this label supply the feature ID, e.g. LV-2
   # api_url: https://api.linear.app/graphql
 ```
 
