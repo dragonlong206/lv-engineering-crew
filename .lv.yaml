@@ -1,3 +1,7 @@
+# Which ticket system `lv start` reads: lark (default) | jira. The selected system's
+# block (`lark:` or `jira:`) is required; the other can be omitted.
+# ticket_source: lark
+
 lark:
   base_id: "xxx"
   table_id: "xxx"
@@ -70,6 +74,21 @@ lark:
   # that field, and an empty parent value is never written.
   # assignee_field: "Assignee"
   # order_field: "Order"
+
+# Jira connection settings — used when ticket_source is "jira". Credentials (jira_email,
+# jira_api_token) go in .lv.local.yaml. Validate with `lv jira check`.
+# jira:
+#   base_url: "https://your-company.atlassian.net"
+#   deployment: cloud            # cloud (Basic auth, API v3) | server (Bearer PAT, API v2)
+#   project_key: ABC             # optional; `lv jira check` also verifies access to it
+#   # Jira status name (case-insensitive) -> todo | in_dev | in_review | done | cancelled.
+#   # Also picks the status `lv start` moves the issue to.
+#   status_map:
+#     "Dev Ready": in_dev
+#   # Custom field ids. Unset: feature IDs come from labels matching F\d+, and UI design
+#   # references are not captured.
+#   feature_id_field: "customfield_10050"
+#   ui_design_field: "customfield_10051"
 
 default_branch: main
 

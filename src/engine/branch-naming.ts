@@ -104,7 +104,7 @@ function patternToRegex(pattern: string): { regex: RegExp; ticketGroup: number }
       ticketGroup = groupCount;
       // A Jira key (uppercase project key + number, e.g. ABC-3) contains the "-" that usually
       // separates the placeholders, so try it first; lowercase slugs and Lark IDs never match it.
-      regexStr += '([A-Z][A-Z0-9]+-\\d+|.+?)';
+      regexStr += '([A-Z][A-Z0-9_]+-\\d+|.+?)';
       i++;
     } else if (token === SUMMARY_PLACEHOLDER) {
       groupCount++;

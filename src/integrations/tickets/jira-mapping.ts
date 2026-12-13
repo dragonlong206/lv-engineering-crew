@@ -171,7 +171,7 @@ function extractFeatureIds(issue: JiraIssue, config: JiraMappingConfig): string[
 
 /** Each string value contributes its URLs if it has any (so "Figma file: https://…" yields just the URL), else its tokens. */
 function extractRefs(value: unknown): string[] {
-  const refs = fieldValueStrings(value).flatMap((s) => s.match(/https?:\/\/[^\s,;<>"')\]]+/g) ?? splitTokens(s, /[\s,]+/));
+  const refs = fieldValueStrings(value).flatMap((s) => (s.match(/https?:\/\/[^\s,;<>"')\]]+/g) ?? splitTokens(s, /[\s,]+/)).map((r) => r.replace(/[.,;:!?]+$/, '')));
   return [...new Set(refs)];
 }
 

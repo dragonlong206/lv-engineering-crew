@@ -20,3 +20,8 @@ lark_app_id: cli_xxxx
 lark_app_secret: xxxx
 openai_api_key: sk-proj-xxxx
 # anthropic_api_key: sk-ant-xxxx  # only needed if using Anthropic models
+
+# Jira credentials (only when `ticket_source: jira` in .lv.yaml). May also be supplied
+# via the JIRA_EMAIL / JIRA_API_TOKEN environment variables.
+# jira_email: you@example.com   # Jira Cloud only
+# jira_api_token: xxxx          # Cloud: API token. Server/Data Center: personal access token
