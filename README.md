@@ -79,26 +79,7 @@ model: openai/gpt-4o
 
 `.lv.local.yaml` (gitignored) holds credentials: `lark_app_id`, `lark_app_secret`, `openai_api_key`. Env vars (`LARK_APP_ID`, ...) take priority.
 
-Using Jira instead of Lark? Set `ticket_source: jira` and replace the `lark:` block with a `jira:` block; credentials are `jira_email` (Cloud only) and `jira_api_token`. Check the setup with `lv jira check`. Jira feature IDs come from labels like `F0001` by default (or a custom field or the Epic; see Configuration). For Linear, set `ticket_source: linear`, add a `linear:` block and `linear_api_key`, and check it with `lv linear check`.
-
-```yaml
-ticket_source: jira   # lark (default) | jira | linear
-jira:
-  base_url: "https://your-company.atlassian.net"
-  deployment: cloud   # cloud | server (Data Center)
-  # project_key: ABC
-```
-
-Linear works the same way; the API key goes in `.lv.local.yaml` as `linear_api_key` (or `LINEAR_API_KEY`):
-
-```yaml
-ticket_source: linear
-linear:
-  team_key: ENG
-  # feature_parent_label: "Feature"   # an issue (or ancestor) with this label is the feature; its ID, e.g. ENG-12, is the feature ID
-```
-
-With Linear, feature IDs come from labels named like `F0001`, and/or from `feature_parent_label`. Sub-issues created when a ticket is split inherit the parent's labels, except that feature label.
+Prefer Jira or Linear? Set `ticket_source: jira` (or `linear`) and swap the `lark:` block for a `jira:` / `linear:` block, then check it with `lv jira check` / `lv linear check`. Credentials, feature IDs from labels or Epics, and the rest are in the guide below.
 
 Full options (branch naming, scan paths, sub-ticket fields, ...) are in [Configuration](docs/guides/configuration.md).
 
