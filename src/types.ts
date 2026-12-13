@@ -123,6 +123,13 @@ export const JiraConfigSchema = z.object({
   // `F\d+` and UI design references are not captured.
   feature_id_field: z.string().optional(),
   ui_design_field: z.string().optional(),
+  // Where a ticket's feature ID comes from. "label" (default): `feature_id_field` / labels matching
+  // `F\d+`. "epic": the key of the ticket's Epic (e.g. "KAN-5"), falling back to the label/field
+  // rule when the ticket has no Epic.
+  feature_id_source: z.enum(["label", "epic"]).optional(),
+  // Company-managed (classic) projects only: custom field id of "Epic Link" (e.g. "customfield_10014").
+  // Team-managed and newer company-managed projects expose the Epic through `parent` and need no setting.
+  epic_link_field: z.string().optional(),
 });
 export type JiraConfig = z.infer<typeof JiraConfigSchema>;
 

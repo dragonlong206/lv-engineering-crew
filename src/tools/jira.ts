@@ -22,6 +22,8 @@ export interface JiraCredentials {
 }
 
 export interface JiraFieldMapping {
+  /** Extra field ids to request (e.g. an Epic Link custom field), readable from `rawFields`. */
+  extraFields?: string[];
   /** Field id (e.g. `customfield_10050`) holding feature ID(s). */
   featureIdField?: string;
   /** Field id holding UI design reference(s) (URL text, or an array of strings/`{url|text}`). */
@@ -203,8 +205,8 @@ export function normalizeJiraIssue(issue: JiraRecord, mapping: JiraFieldMapping 
 }
 
 function requestedFields(mapping: JiraFieldMapping): string[] {
-  const base = ['summary', 'description', 'status', 'parent', 'attachment', 'labels', 'project'];
-  for (const f of [mapping.featureIdField, mapping.uiDesignField, mapping.parentField]) {
+  const base = ['summary', 'description', 'status', 'parent', 'attachment', 'labels', 'project', 'issuetype'];
+  for (const f of [mapping.featureIdField, mapping.uiDesignField, mapping.parentField, ...(mapping.extraFields ?? [])]) {
     if (f) base.push(f);
   }
   return base;

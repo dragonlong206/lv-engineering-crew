@@ -96,6 +96,8 @@ jira:
   deployment: cloud                       # cloud (default) | server (Server/Data Center)
   # project_key: ABC                      # optional; `lv jira check` also verifies access
   # feature_id_field: customfield_10050   # custom field holding feature IDs (default: labels matching F\d+)
+  # feature_id_source: epic               # use the ticket's Epic key (e.g. KAN-5) as its feature ID; no Epic -> falls back to the line above
+  # epic_link_field: customfield_10014    # classic company-managed projects only ("Epic Link"); team-managed needs nothing
   # ui_design_field: customfield_10051    # custom field holding UI design links (default: not captured)
   # status_map:                           # Jira status name -> LV state (todo|in_dev|in_review|done|cancelled)
   #   Dev Ready: in_dev

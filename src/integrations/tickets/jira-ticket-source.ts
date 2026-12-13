@@ -19,6 +19,11 @@ import {
 } from './jira-mapping.js';
 import { printWarn, printSuccess } from '../../cli/helpers.js';
 
+function isEpicType(t: unknown): boolean {
+  const o = t as { name?: unknown; hierarchyLevel?: unknown } | undefined;
+  return o?.hierarchyLevel === 1 || (typeof o?.name === 'string' && o.name.toLowerCase() === 'epic');
+}
+
 /** What this source stashes on `Ticket.raw` — read back only by this same source's own methods. */
 interface JiraRaw {
   issue: unknown;
@@ -38,13 +43,43 @@ export function createJiraTicketSource(config: Config): TicketSource {
   const fieldMapping: JiraFieldMapping = {
     featureIdField: jira?.feature_id_field,
     uiDesignField: jira?.ui_design_field,
+    extraFields: jira?.epic_link_field ? [jira.epic_link_field] : undefined,
   };
   const mappingConfig: JiraMappingConfig = { ...fieldMapping, statusMap: jira?.status_map };
+
+  /**
+   * Epic of an issue: itself if it is an Epic, else the Epic its `parent` points to, else (for a
+   * sub-task, whose parent is a task) that parent's Epic; classic projects via `epic_link_field`.
+   */
+  async function findEpicKey(key: string, fields: Record<string, unknown>): Promise<string | undefined> {
+    if (isEpicType(fields.issuetype)) return key;
+    const link = jira?.epic_link_field ? fields[jira.epic_link_field] : undefined;
+    if (typeof link === 'string' && link) return link;
+    const parent = fields.parent as { key?: string; fields?: { issuetype?: unknown } } | undefined;
+    if (!parent?.key) return undefined;
+    if (isEpicType(parent.fields?.issuetype)) return parent.key;
+    const p = await fetchJiraTicket(parent.key, creds(), fieldMapping);
+    if (isEpicType(p.rawFields.issuetype)) return parent.key;
+    const grand = p.rawFields.parent as { key?: string; fields?: { issuetype?: unknown } } | undefined;
+    if (grand?.key && isEpicType(grand.fields?.issuetype)) return grand.key;
+    const link2 = jira?.epic_link_field ? p.rawFields[jira.epic_link_field] : undefined;
+    return typeof link2 === 'string' && link2 ? link2 : undefined;
+  }
 
   return {
     async fetch(ticketId: string): Promise<Ticket> {
       const jiraTicket: JiraTicket = await fetchJiraTicket(ticketId, creds(), fieldMapping);
-      const ticket = mapJiraIssueToTicket({ key: jiraTicket.id, fields: jiraTicket.rawFields }, mappingConfig);
+      let ticket = mapJiraIssueToTicket({ key: jiraTicket.id, fields: jiraTicket.rawFields }, mappingConfig);
+      if (jira?.feature_id_source === 'epic') {
+        const epicKey = await findEpicKey(jiraTicket.id, jiraTicket.rawFields);
+        // An Epic is a feature grouping, not a parent ticket to inherit context from.
+        const parentIsEpic = epicKey !== undefined && epicKey === ticket.parentId;
+        ticket = {
+          ...ticket,
+          featureIds: epicKey ? [epicKey] : ticket.featureIds,
+          parentId: parentIsEpic ? undefined : ticket.parentId,
+        };
+      }
       // `rawFields` is the full field set; keep it so write-backs can see the original issue.
       return { ...ticket, raw: { issue: { key: jiraTicket.id, fields: jiraTicket.rawFields } } satisfies JiraRaw };
     },

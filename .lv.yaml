@@ -89,6 +89,9 @@ lark:
 #   # references are not captured.
 #   feature_id_field: "customfield_10050"
 #   ui_design_field: "customfield_10051"
+#   # Use the ticket's Epic key (e.g. KAN-5) as its feature ID instead; no Epic falls back to the above.
+#   # Classic company-managed projects also need epic_link_field ("Epic Link" custom field id).
+#   feature_id_source: epic
 
 default_branch: main
 
