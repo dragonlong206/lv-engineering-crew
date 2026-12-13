@@ -343,6 +343,22 @@ export async function transitionJiraIssue(
   });
 }
 
+// Per-process cache so splitting into N sub-tasks looks up the project's issue types once.
+const subtaskTypeCache = new Map<string, Promise<{ id: string; name: string } | undefined>>();
+
+function findSubtaskType(projectKey: string, creds: JiraCredentials) {
+  const cacheKey = `${creds.baseUrl}|${projectKey}`;
+  let hit = subtaskTypeCache.get(cacheKey);
+  if (!hit) {
+    hit = jiraRequest(creds, `project ${projectKey}`, `/project/${encodeURIComponent(projectKey)}`)
+      .then((r) => r.json() as Promise<{ issueTypes?: { id: string; name: string; subtask?: boolean }[] }>)
+      .then((project) => project.issueTypes?.find((t) => t.subtask));
+    subtaskTypeCache.set(cacheKey, hit);
+    hit.catch(() => subtaskTypeCache.delete(cacheKey)); // never cache a failure
+  }
+  return hit;
+}
+
 /**
  * Creates a sub-task under `parentKey` in the parent's project and returns its key. The sub-task
  * issue type is looked up from the project's issue types (the one flagged `subtask`), since its
@@ -354,9 +370,7 @@ export async function createJiraSubtask(
   creds: JiraCredentials,
 ): Promise<{ key: string }> {
   const projectKey = parentKey.replace(/-\d+$/, '');
-  const projectRes = await jiraRequest(creds, `project ${projectKey}`, `/project/${encodeURIComponent(projectKey)}`);
-  const project = (await projectRes.json()) as { issueTypes?: { id: string; name: string; subtask?: boolean }[] };
-  const subtaskType = project.issueTypes?.find((t) => t.subtask);
+  const subtaskType = await findSubtaskType(projectKey, creds);
   if (!subtaskType) {
     throw new Error(`Project ${projectKey} has no sub-task issue type; enable sub-tasks in its issue type settings`);
   }

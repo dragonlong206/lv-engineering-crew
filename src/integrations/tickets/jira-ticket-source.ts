@@ -58,7 +58,14 @@ export function createJiraTicketSource(config: Config): TicketSource {
     const parent = fields.parent as { key?: string; fields?: { issuetype?: unknown } } | undefined;
     if (!parent?.key) return undefined;
     if (isEpicType(parent.fields?.issuetype)) return parent.key;
-    const p = await fetchJiraTicket(parent.key, creds(), fieldMapping);
+    let p: JiraTicket;
+    try {
+      p = await fetchJiraTicket(parent.key, creds(), fieldMapping);
+    } catch (err) {
+      // Same non-fatal posture as the default mode's parent fetch: fall back to labels/field.
+      printWarn(`Could not read parent ${parent.key} to find ${key}'s Epic: ${err instanceof Error ? err.message : String(err)}`);
+      return undefined;
+    }
     if (isEpicType(p.rawFields.issuetype)) return parent.key;
     const grand = p.rawFields.parent as { key?: string; fields?: { issuetype?: unknown } } | undefined;
     if (grand?.key && isEpicType(grand.fields?.issuetype)) return grand.key;
@@ -117,8 +124,8 @@ export function createJiraTicketSource(config: Config): TicketSource {
     async createSubtickets(parent, subtasks) {
       const created: { id: string; title: string }[] = [];
       const failed: { title: string; error: string }[] = [];
-      // With no feature_id_field, features live in labels, so the sub-task inherits them there.
-      const labels = jira?.feature_id_field ? undefined : parent.featureIds;
+      // With no feature_id_field (and not Epic mode, where the Epic is found via the parent), features live in labels, so the sub-task inherits them there.
+      const labels = jira?.feature_id_field || jira?.feature_id_source === 'epic' ? undefined : parent.featureIds;
       for (const s of subtasks) {
         try {
           const { key } = await createJiraSubtask(parent.id, { title: s.title, description: s.description, labels }, creds());
