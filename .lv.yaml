@@ -1,6 +1,6 @@
 # Which ticket system `lv start` reads: lark (default) | jira. The selected system's
 # block (`lark:` or `jira:`) is required; the other can be omitted.
-# ticket_source: lark
+# ticket_source: lark   # lark | jira | linear
 
 lark:
   base_id: "xxx"
@@ -92,6 +92,14 @@ lark:
 #   # Use the ticket's Epic key (e.g. KAN-5) as its feature ID instead; no Epic falls back to the above.
 #   # Classic company-managed projects also need epic_link_field ("Epic Link" custom field id).
 #   feature_id_source: epic
+
+# Linear connection settings — used when ticket_source is "linear". The API key (linear_api_key)
+# goes in .lv.local.yaml. Validate with `lv linear check`.
+# linear:
+#   team_key: ENG                # optional; `lv linear check` also verifies access to it
+#   status_map:                  # Linear workflow state name -> todo | in_dev | in_review | done | cancelled
+#     "Doing": in_dev
+#   feature_id_label_pattern: "^F\\d+$"   # labels that are feature IDs (default)
 
 default_branch: main
 

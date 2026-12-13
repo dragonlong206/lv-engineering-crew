@@ -114,3 +114,25 @@ Keep `.lv.local.yaml` out of git (add it to `.gitignore`): `lv start` commits ev
 `cloud` uses HTTP Basic (email + API token) against REST API v3; `server` uses a Bearer personal access token against API v2. Run `lv jira check` to validate the setup — it reports configuration, credentials (authenticated user) and, if `project_key` is set, project access, and exits non-zero on any failure.
 
 To use Jira with `lv start`, set `ticket_source: jira` in `.lv.yaml` and add the `jira:` block above; the `lark:` block is then not needed. With Jira, `lv start` skips the Lark-only steps (Features-table sync and feature-ID write-back — feature IDs are read from labels or `feature_id_field`), and splitting a ticket creates Jira sub-tasks under it (the project must have a sub-task issue type; they inherit the parent's feature labels). `status_map` is also used when moving the issue to an in-development status.
+
+## 4. Linear (optional)
+
+Connection settings go in `.lv.yaml`; the API key in `.lv.local.yaml` (or the `LINEAR_API_KEY` env var). Create a personal API key in Linear under Settings, Account, Security & access.
+
+```yaml
+# .lv.yaml
+ticket_source: linear
+linear:
+  # team_key: ENG                         # optional; `lv linear check` also verifies access to the team
+  # status_map:                           # Linear workflow state name -> LV state (todo|in_dev|in_review|done|cancelled)
+  #   Doing: in_dev
+  # feature_id_label_pattern: "^F\\d+$"   # labels that are feature IDs (default: F followed by digits)
+  # api_url: https://api.linear.app/graphql
+```
+
+```yaml
+# .lv.local.yaml
+linear_api_key: lin_api_xxx
+```
+
+Run `lv linear check` to validate the setup (configuration, API key, and team access when `team_key` is set). With `ticket_source: linear`, `lv start ENG-123` fetches the issue by identifier, takes feature IDs from labels, treats Figma links as UI design references, downloads files uploaded into the description, moves the issue to a started workflow state (first state in `status_map` mapped to `in_dev`, else the team's first started state), and creates Linear sub-issues when a ticket is split. The `lark:` block is not needed, and Lark-only steps (Features-table sync, feature-ID write-back) are skipped.

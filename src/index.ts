@@ -87,6 +87,16 @@ jira
     await runJiraCheck().catch(die);
   });
 
+const linear = program.command('linear').description('Linear integration commands');
+
+linear
+  .command('check')
+  .description('Validate Linear configuration, API key and team access')
+  .action(async () => {
+    const { runLinearCheck } = await import('./cli/linear.js');
+    await runLinearCheck().catch(die);
+  });
+
 function die(err: unknown): void {
   console.error('Error:', err instanceof Error ? err.message : String(err));
   process.exit(1);
