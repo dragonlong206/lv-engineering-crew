@@ -170,7 +170,9 @@ export async function downloadLinearAttachments(
       let name = file.name;
       if (!path.extname(name)) {
         const served = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(response.headers.get('content-disposition') ?? '')?.[1];
-        const ext = served ? path.extname(decodeURIComponent(served)) : '';
+        let decoded = served ?? '';
+        try { decoded = decodeURIComponent(decoded); } catch { /* literal % in a plain filename= */ }
+        const ext = path.extname(decoded);
         if (ext) name += ext;
       }
       const filename = dedupeFilename(sanitizeFilename(name), used);
