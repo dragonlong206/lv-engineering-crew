@@ -341,6 +341,38 @@ export async function transitionJiraIssue(
   });
 }
 
+/**
+ * Creates a sub-task under `parentKey` in the parent's project and returns its key. The sub-task
+ * issue type is looked up from the project's issue types (the one flagged `subtask`), since its
+ * name varies ("Sub-task", "Subtask", localized). `labels` are copied onto the new issue.
+ */
+export async function createJiraSubtask(
+  parentKey: string,
+  input: { title: string; description?: string; labels?: string[] },
+  creds: JiraCredentials,
+): Promise<{ key: string }> {
+  const projectKey = parentKey.replace(/-\d+$/, '');
+  const projectRes = await jiraRequest(creds, `project ${projectKey}`, `/project/${encodeURIComponent(projectKey)}`);
+  const project = (await projectRes.json()) as { issueTypes?: { id: string; name: string; subtask?: boolean }[] };
+  const subtaskType = project.issueTypes?.find((t) => t.subtask);
+  if (!subtaskType) {
+    throw new Error(`Project ${projectKey} has no sub-task issue type; enable sub-tasks in its issue type settings`);
+  }
+  const description = input.description?.trim() ? input.description : undefined;
+  const fields: Record<string, unknown> = {
+    project: { key: projectKey },
+    parent: { key: parentKey },
+    issuetype: { id: subtaskType.id },
+    summary: input.title,
+  };
+  if (description) fields.description = creds.apiVersion === '2' ? description : textToAdf(description);
+  if (input.labels?.length) fields.labels = input.labels;
+  const response = await jiraRequest(creds, `sub-task of ${parentKey}`, '/issue', { method: 'POST', body: { fields } });
+  const created = (await response.json()) as { key?: string };
+  if (!created.key) throw new Error(`Jira did not return a key for the new sub-task of ${parentKey}`);
+  return { key: created.key };
+}
+
 /** Adds a comment (plain text; sent as ADF on v3, as a string on v2). */
 export async function addJiraComment(
   issueKey: string,

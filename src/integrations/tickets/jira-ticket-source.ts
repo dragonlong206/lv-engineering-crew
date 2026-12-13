@@ -5,6 +5,7 @@ import {
   fetchJiraTicket,
   downloadJiraAttachments,
   transitionJiraIssue,
+  createJiraSubtask,
   JiraTransitionNotFoundError,
   type JiraTicket,
   type JiraFieldMapping,
@@ -27,7 +28,7 @@ interface JiraRaw {
  * `TicketSource` backed by Jira. Config/credentials come from `resolveJiraCredentials()`, issues
  * are fetched by `tools/jira.ts` and converted to the source-agnostic `Ticket` by
  * `mapJiraIssueToTicket()`. Jira has no Feature ID column, so feature IDs are read from labels
- * (default `F\d+`) and `updateFeatureId` is a no-op; sub-ticket creation is not supported yet.
+ * (default `F\d+`) and `updateFeatureId` is a no-op; sub-tasks are created under the parent in its project.
  * Not selected by `lv start` yet — that needs a config-driven ticket-source selector.
  */
 export function createJiraTicketSource(config: Config): TicketSource {
@@ -78,11 +79,20 @@ export function createJiraTicketSource(config: Config): TicketSource {
       printWarn(`Could not move Jira issue ${ticket.id} to an in-development status; leaving it unchanged.`);
     },
 
-    async createSubtickets(_parent, subtasks) {
-      return {
-        created: [],
-        failed: subtasks.map((s) => ({ title: s.title, error: 'Creating sub-tickets in Jira is not supported yet' })),
-      };
+    async createSubtickets(parent, subtasks) {
+      const created: { id: string; title: string }[] = [];
+      const failed: { title: string; error: string }[] = [];
+      // With no feature_id_field, features live in labels, so the sub-task inherits them there.
+      const labels = jira?.feature_id_field ? undefined : parent.featureIds;
+      for (const s of subtasks) {
+        try {
+          const { key } = await createJiraSubtask(parent.id, { title: s.title, description: s.description, labels }, creds());
+          created.push({ id: key, title: s.title });
+        } catch (err) {
+          failed.push({ title: s.title, error: err instanceof Error ? err.message : String(err) });
+        }
+      }
+      return { created, failed };
     },
   };
 }
