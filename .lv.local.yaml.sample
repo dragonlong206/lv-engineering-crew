@@ -25,3 +25,6 @@ openai_api_key: sk-proj-xxxx
 # via the JIRA_EMAIL / JIRA_API_TOKEN environment variables.
 # jira_email: you@example.com   # Jira Cloud only
 # jira_api_token: xxxx          # Cloud: API token. Server/Data Center: personal access token
+
+# Linear API key (only when `ticket_source: linear` in .lv.yaml). May also be supplied via LINEAR_API_KEY.
+# linear_api_key: lin_api_xxxx

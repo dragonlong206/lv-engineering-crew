@@ -425,13 +425,13 @@ export async function addJiraComment(
 // ---------------------------------------------------------------------------------------------
 
 /** Strips path separators and other filesystem-unsafe characters from an attachment's name. */
-function sanitizeFilename(name: string): string {
+export function sanitizeFilename(name: string): string {
   const base = name.replace(/[/\\]/g, '_').replace(/[<>:"|?*\x00-\x1f]/g, '_').trim();
   return base || 'attachment';
 }
 
 /** Appends a numeric suffix before the extension on collision with an already-used filename. */
-function dedupeFilename(filename: string, used: Set<string>): string {
+export function dedupeFilename(filename: string, used: Set<string>): string {
   if (!used.has(filename)) return filename;
   const ext = path.extname(filename);
   const stem = filename.slice(0, filename.length - ext.length);

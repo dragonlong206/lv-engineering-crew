@@ -133,6 +133,26 @@ export const JiraConfigSchema = z.object({
 });
 export type JiraConfig = z.infer<typeof JiraConfigSchema>;
 
+// Linear connection settings (non-secret). The API key lives in the top-level `linear_api_key`
+// on ConfigSchema so it can sit in `.lv.local.yaml` or the `LINEAR_API_KEY` env var.
+export const LinearConfigSchema = z.object({
+  // Optional team key (e.g. "ENG"); when set, `lv linear check` also verifies access to it.
+  team_key: z.string().optional(),
+  // Linear workflow state name (case-insensitive) -> LV workflow state, e.g. { "Doing": "in_dev" }.
+  // Checked before the state-type defaults (see integrations/tickets/linear-mapping.ts).
+  status_map: z
+    .record(z.string(), z.enum(["todo", "in_dev", "in_review", "done", "cancelled"]))
+    .optional(),
+  // Regex source matching issue labels that are feature IDs. Default `^F\d+$`.
+  feature_id_label_pattern: z.string().optional(),
+  // Label name (case-insensitive, e.g. "Feature") marking an issue as a feature. The nearest issue
+  // carrying it, the ticket itself first, then its ancestors, supplies the feature ID (its identifier).
+  feature_parent_label: z.string().optional(),
+  // GraphQL endpoint; override for tests or a proxy.
+  api_url: z.string().url().default("https://api.linear.app/graphql"),
+});
+export type LinearConfig = z.infer<typeof LinearConfigSchema>;
+
 export const ModelsConfigSchema = z.object({
   bootstrap: z.string().optional(),
 });
@@ -165,7 +185,7 @@ export const TracingConfigSchema = z.object({
 export type TracingConfig = z.infer<typeof TracingConfigSchema>;
 
 // Which ticket system `lv start` reads tickets from and writes status back to.
-export const TICKET_SOURCES = ["lark", "jira"] as const;
+export const TICKET_SOURCES = ["lark", "jira", "linear"] as const;
 export type TicketSourceName = (typeof TICKET_SOURCES)[number];
 
 export const ConfigSchema = z.object({
@@ -207,6 +227,8 @@ export const ConfigSchema = z.object({
   jira: JiraConfigSchema.optional(),
   jira_email: z.string().optional(),
   jira_api_token: z.string().optional(),
+  linear: LinearConfigSchema.optional(),
+  linear_api_key: z.string().optional(),
   openai_api_key: z.string().optional(),
   anthropic_api_key: z.string().optional(),
   // Language (e.g. "Vietnamese", "English") that generated artifact prose — both OpenSpec
@@ -226,6 +248,13 @@ export const ConfigSchema = z.object({
       code: "custom",
       path: ["jira"],
       message: 'the "jira" block is required when ticket_source is "jira"',
+    });
+  }
+  if (cfg.ticket_source === "linear" && !cfg.linear) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["linear"],
+      message: 'the "linear" block is required when ticket_source is "linear"',
     });
   }
 });
