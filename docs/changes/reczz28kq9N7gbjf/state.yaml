@@ -9,11 +9,12 @@ feature_ids:
 branch: feature/reczz28kq9N7gbjf-add-linear-integration-support
 created_at: '2026-12-13T13:55:09.904Z'
 lv_version: 0.1.0
-openspec_changes: []
-base_branch: feature/reczz28kq6EsUXM0-add-support-for-jira-and-linear-ticket-system
+openspec_changes:
+  - add-linear-integration
 parent:
   ticket_id: reczz28kq6EsUXM0
   title: Add support for Jira and Linear ticket system
   description: >-
     Currently, LV Crew just supports Lark Base. Need to add support for Jira and
     Linear, common ticket systems.
+base_branch: feature/reczz28kq6EsUXM0-add-support-for-jira-and-linear-ticket-system
