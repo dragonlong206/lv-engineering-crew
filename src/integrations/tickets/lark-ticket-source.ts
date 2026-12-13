@@ -1,4 +1,4 @@
-import type { Config } from '../../types.js';
+import { requireLarkConfig, type Config } from '../../types.js';
 import type { Ticket, TicketSource } from './types.js';
 import {
   getTenantAccessToken,
@@ -79,15 +79,15 @@ export function createLarkTicketSource(config: Config): LarkTicketSourceHandle {
       printInfo(`Fetching ticket ${ticketId} from Lark Base...`);
       const larkTicket = await fetchTicket(
         ticketId,
-        config.lark.base_id,
-        config.lark.table_id,
-        config.lark.feature_id_field,
-        config.lark.title_field,
-        config.lark.project_field,
+        requireLarkConfig(config).base_id,
+        requireLarkConfig(config).table_id,
+        requireLarkConfig(config).feature_id_field,
+        requireLarkConfig(config).title_field,
+        requireLarkConfig(config).project_field,
         token,
-        config.lark.ui_design_field,
-        config.lark.attachment_field,
-        config.lark.subtask_parent_field,
+        requireLarkConfig(config).ui_design_field,
+        requireLarkConfig(config).attachment_field,
+        requireLarkConfig(config).subtask_parent_field,
       );
       return toTicket(larkTicket);
     },
@@ -98,7 +98,7 @@ export function createLarkTicketSource(config: Config): LarkTicketSourceHandle {
     },
 
     async updateFeatureId(ticket, featureIds, featureRecordIds) {
-      if (!config.lark.sync_feature_id) {
+      if (!requireLarkConfig(config).sync_feature_id) {
         printInfo(
           `Lark sync disabled (lark.sync_feature_id: false) — ${featureIds.join(', ')} ${featureIds.length > 1 ? 'are' : 'is'} local-only.`,
         );
@@ -110,9 +110,9 @@ export function createLarkTicketSource(config: Config): LarkTicketSourceHandle {
         await updateTicketFeatureId(
           fromRaw(ticket),
           featureIds,
-          config.lark.base_id,
-          config.lark.table_id,
-          config.lark.feature_id_field,
+          requireLarkConfig(config).base_id,
+          requireLarkConfig(config).table_id,
+          requireLarkConfig(config).feature_id_field,
           token,
           featureRecordIds,
         );
@@ -128,7 +128,7 @@ export function createLarkTicketSource(config: Config): LarkTicketSourceHandle {
     },
 
     async updateStatus(ticket) {
-      if (!config.lark.sync_status) {
+      if (!requireLarkConfig(config).sync_status) {
         printInfo(
           `Lark status sync disabled (lark.sync_status: false) — ticket ${ticket.id}'s status is unchanged.`,
         );
@@ -136,31 +136,31 @@ export function createLarkTicketSource(config: Config): LarkTicketSourceHandle {
       }
 
       const larkTicket = fromRaw(ticket);
-      const currentStatus = larkTicket.rawFields[config.lark.status_field];
-      if (currentStatus === config.lark.in_dev_status_value) return;
+      const currentStatus = larkTicket.rawFields[requireLarkConfig(config).status_field];
+      if (currentStatus === requireLarkConfig(config).in_dev_status_value) return;
 
       const token = await getToken();
       try {
         await updateTicketStatus(
           larkTicket,
-          config.lark.in_dev_status_value,
-          config.lark.base_id,
-          config.lark.table_id,
-          config.lark.status_field,
+          requireLarkConfig(config).in_dev_status_value,
+          requireLarkConfig(config).base_id,
+          requireLarkConfig(config).table_id,
+          requireLarkConfig(config).status_field,
           token,
         );
         printSuccess(
-          `Updated ticket ${ticket.id} status to "${config.lark.in_dev_status_value}".`,
+          `Updated ticket ${ticket.id} status to "${requireLarkConfig(config).in_dev_status_value}".`,
         );
       } catch (err) {
         printWarn(
-          `Failed to update ticket ${ticket.id} status to "${config.lark.in_dev_status_value}": ${(err as Error).message}. Continuing.`,
+          `Failed to update ticket ${ticket.id} status to "${requireLarkConfig(config).in_dev_status_value}": ${(err as Error).message}. Continuing.`,
         );
       }
     },
 
     async createSubtickets(parent, subtasks) {
-      if (!config.lark.subtask_parent_field) {
+      if (!requireLarkConfig(config).subtask_parent_field) {
         printWarn(
           `lark.subtask_parent_field is unset — sub-tickets will be created without a recorded link back to ${parent.id}.`,
         );
@@ -169,10 +169,11 @@ export function createLarkTicketSource(config: Config): LarkTicketSourceHandle {
       const token = await getToken();
       const created: { id: string; title: string }[] = [];
       const failed: { title: string; error: string }[] = [];
-      const orderIsNumber = config.lark.order_field
-        ? await isNumberField(config.lark.base_id, config.lark.table_id, config.lark.order_field, token)
+      const lark = requireLarkConfig(config);
+      const orderIsNumber = lark.order_field
+        ? await isNumberField(lark.base_id, lark.table_id, lark.order_field, token)
         : false;
-      const inherited = buildInheritedFields(fromRaw(parent), config.lark, { orderIsNumber });
+      const inherited = buildInheritedFields(fromRaw(parent), requireLarkConfig(config), { orderIsNumber });
       const inheritedNames = Object.keys(inherited);
 
       for (const subtask of subtasks) {
@@ -181,11 +182,11 @@ export function createLarkTicketSource(config: Config): LarkTicketSourceHandle {
             subtask.title,
             subtask.description,
             parent.id,
-            config.lark.base_id,
-            config.lark.table_id,
-            config.lark.title_field,
+            requireLarkConfig(config).base_id,
+            requireLarkConfig(config).table_id,
+            requireLarkConfig(config).title_field,
             token,
-            config.lark.subtask_parent_field,
+            requireLarkConfig(config).subtask_parent_field,
             fields,
           );
         try {
