@@ -82,7 +82,8 @@ export function renderBranchName(
  * Builds a regex for a branch_types pattern. {ticket_id} is captured non-greedily, so
  * "feature/recu0f3-add-login-button" splits at the first "-" — correct as long as ticket
  * IDs themselves don't contain the separator between the two placeholders (true for Lark
- * Bitable record IDs, which are plain alphanumeric). A literal immediately followed by
+ * Bitable record IDs, which are plain alphanumeric). Jira keys (`ABC-3`) do contain it, so
+ * an uppercase-project-key shape is tried first. A literal immediately followed by
  * {summary} is wrapped as optional, so a summary-less name (e.g. renderBranchName's
  * best-effort guess when no ticket title is available) still matches.
  */
@@ -101,7 +102,9 @@ function patternToRegex(pattern: string): { regex: RegExp; ticketGroup: number }
     if (token === TICKET_PLACEHOLDER) {
       groupCount++;
       ticketGroup = groupCount;
-      regexStr += '(.+?)';
+      // A Jira key (uppercase project key + number, e.g. ABC-3) contains the "-" that usually
+      // separates the placeholders, so try it first; lowercase slugs and Lark IDs never match it.
+      regexStr += '([A-Z][A-Z0-9]+-\\d+|.+?)';
       i++;
     } else if (token === SUMMARY_PLACEHOLDER) {
       groupCount++;

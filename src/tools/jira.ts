@@ -307,6 +307,9 @@ export async function syncJiraTickets(
 // Write-back
 // ---------------------------------------------------------------------------------------------
 
+/** Thrown by `transitionJiraIssue` when the issue has no transition to the requested status (as opposed to an API/auth/network failure). */
+export class JiraTransitionNotFoundError extends Error {}
+
 /**
  * Moves an issue to the named status by performing the available transition whose name or
  * target status matches (case-insensitive). Throws, listing what is available, if none match.
@@ -328,7 +331,7 @@ export async function transitionJiraIssue(
   );
   if (!match) {
     const available = transitions.map((t) => (t.to?.name ? `${t.name} -> ${t.to.name}` : t.name)).join(', ');
-    throw new Error(
+    throw new JiraTransitionNotFoundError(
       `No Jira transition to "${statusName}" available for ${issueKey}. Available: ${available || '(none)'}`,
     );
   }

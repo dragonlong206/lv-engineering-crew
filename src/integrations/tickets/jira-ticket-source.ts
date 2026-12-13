@@ -5,12 +5,15 @@ import {
   fetchJiraTicket,
   downloadJiraAttachments,
   transitionJiraIssue,
+  JiraTransitionNotFoundError,
   type JiraTicket,
   type JiraFieldMapping,
 } from '../../tools/jira.js';
 import {
   mapJiraIssueToTicket,
   mapWorkflowStateToJiraStatuses,
+  mapJiraStatus,
+  type JiraIssue,
   type JiraMappingConfig,
 } from './jira-mapping.js';
 import { printWarn, printSuccess } from '../../cli/helpers.js';
@@ -58,13 +61,18 @@ export function createJiraTicketSource(config: Config): TicketSource {
     },
 
     async updateStatus(ticket) {
+      const issue = (ticket.raw as JiraRaw | undefined)?.issue as JiraIssue | undefined;
+      if (issue && mapJiraStatus(issue.fields?.status, mappingConfig) === 'in_dev') return; // already there
       for (const name of mapWorkflowStateToJiraStatuses('in_dev', mappingConfig)) {
         try {
           await transitionJiraIssue(ticket.id, name, creds());
           printSuccess(`Updated Jira issue ${ticket.id} status to "${name}".`);
           return;
-        } catch {
-          // try the next candidate status name
+        } catch (err) {
+          if (err instanceof JiraTransitionNotFoundError) continue; // try the next candidate status name
+          // Auth/network/server failure: further candidates would fail the same way.
+          printWarn(`Could not update Jira issue ${ticket.id}: ${err instanceof Error ? err.message : String(err)}`);
+          return;
         }
       }
       printWarn(`Could not move Jira issue ${ticket.id} to an in-development status; leaving it unchanged.`);

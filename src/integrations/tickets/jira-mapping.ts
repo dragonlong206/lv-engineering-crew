@@ -138,10 +138,30 @@ export function mapJiraIssueToTicket(issue: JiraIssue, config: JiraMappingConfig
   };
 }
 
+/**
+ * Flattens a custom-field value into strings: plain strings/numbers, arrays, ADF docs, and
+ * option/user/link-style objects (`{ value | name | displayName | url | text }`, as returned by
+ * select, multi-select, user and URL fields).
+ */
+function fieldValueStrings(value: unknown): string[] {
+  if (value == null) return [];
+  if (typeof value === 'string') return [value];
+  if (typeof value === 'number') return [String(value)];
+  if (Array.isArray(value)) return value.flatMap(fieldValueStrings);
+  if (typeof value === 'object') {
+    const o = value as Record<string, unknown>;
+    if (o.type === 'doc') return [jiraTextToPlain(o)];
+    for (const key of ['value', 'name', 'displayName', 'url', 'text']) {
+      if (typeof o[key] === 'string') return [o[key] as string];
+    }
+  }
+  return [];
+}
+
 function extractFeatureIds(issue: JiraIssue, config: JiraMappingConfig): string[] {
   const f = issue.fields;
   const values = config.featureIdField
-    ? splitTokens(jiraTextToPlain(f[config.featureIdField]))
+    ? fieldValueStrings(f[config.featureIdField]).flatMap((s) => splitTokens(s))
     : (() => {
         const re = new RegExp(config.featureIdLabelPattern ?? DEFAULT_FEATURE_ID_LABEL_PATTERN);
         return (f.labels ?? []).filter((l) => re.test(l));
@@ -149,8 +169,10 @@ function extractFeatureIds(issue: JiraIssue, config: JiraMappingConfig): string[
   return [...new Set(values)];
 }
 
+/** Each string value contributes its URLs if it has any (so "Figma file: https://…" yields just the URL), else its tokens. */
 function extractRefs(value: unknown): string[] {
-  return [...new Set(splitTokens(jiraTextToPlain(value), /[\s,]+/))];
+  const refs = fieldValueStrings(value).flatMap((s) => s.match(/https?:\/\/[^\s,;<>"')\]]+/g) ?? splitTokens(s, /[\s,]+/));
+  return [...new Set(refs)];
 }
 
 function splitTokens(text: string, sep: RegExp = /[\s,;]+/): string[] {
