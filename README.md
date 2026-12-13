@@ -52,7 +52,7 @@ Requires Node.js >= 20.
 npm install -g lv-engineer-crew
 
 cd /path/to/your-repo
-cp .lv.local.yaml.sample .lv.local.yaml   # add credentials; see Configuration
+# create .lv.yaml and a gitignored .lv.local.yaml with your credentials; see Minimal configuration
 lv init --tool claude                     # or cursor, codex, ... (comma-separated)
 lv bootstrap <feature-id> --description "what the feature does"   # docs for an existing feature
 lv start <ticket-id>                      # from a Lark, Jira or Linear ticket (see ticket_source)
@@ -79,7 +79,7 @@ model: openai/gpt-4o
 
 `.lv.local.yaml` (gitignored) holds credentials: `lark_app_id`, `lark_app_secret`, `openai_api_key`. Env vars (`LARK_APP_ID`, ...) take priority.
 
-Using Jira instead of Lark? Set `ticket_source: jira` and replace the `lark:` block with a `jira:` block; credentials are `jira_email` (Cloud only) and `jira_api_token`. Check the setup with `lv jira check`. For Linear, set `ticket_source: linear`, add a `linear:` block and `linear_api_key`, and check it with `lv linear check`.
+Using Jira instead of Lark? Set `ticket_source: jira` and replace the `lark:` block with a `jira:` block; credentials are `jira_email` (Cloud only) and `jira_api_token`. Check the setup with `lv jira check`. Jira feature IDs come from labels like `F0001` by default (or a custom field or the Epic; see Configuration). For Linear, set `ticket_source: linear`, add a `linear:` block and `linear_api_key`, and check it with `lv linear check`.
 
 ```yaml
 ticket_source: jira   # lark (default) | jira | linear
@@ -94,7 +94,7 @@ Linear works the same way; the API key goes in `.lv.local.yaml` as `linear_api_k
 ```yaml
 ticket_source: linear
 linear:
-  # team_key: ENG
+  team_key: ENG
   # feature_parent_label: "Feature"   # an issue (or ancestor) with this label is the feature; its ID, e.g. ENG-12, is the feature ID
 ```
 
@@ -122,7 +122,7 @@ openspec/changes/<change-id>/                     # owned by OpenSpec
 ## Contributing
 
 ```bash
-git clone <repo> && cd lv-engineer-crew
+git clone https://github.com/dragonlong206/lv-engineering-crew && cd lv-engineering-crew
 npm install && npm run build
 npm link          # global `lv` pointing at your build
 npm run mastra    # traces at localhost:4111

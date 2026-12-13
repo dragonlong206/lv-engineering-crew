@@ -44,19 +44,19 @@ Start a new change, from a ticket (Lark Base, Jira or Linear, per `ticket_source
 ```bash
 lv start PROJ-123                                  # fetch PROJ-123 from the configured ticket system (Lark Base, Jira key or Linear identifier)
 lv start PROJ-123 --type hotfix                    # e.g. hotfix/PROJ-123-fix-login-bug
-lv start --description "Let support issue refunds" # no Lark ticket — change-id slugified from the text
+lv start --description "Let support issue refunds" # no ticket — change-id slugified from the text
 ```
 
 By ticket ID:
 
-- Fetches the record from Lark Base; feature IDs with no `docs/features/<id>/` yet are bootstrapped inline (see `lv bootstrap`'s autonomous-scan mode) with a human review gate before continuing
+- Fetches the ticket from the configured ticket system (Lark record, Jira issue or Linear issue); feature IDs with no `docs/features/<id>/` yet are bootstrapped inline (see `lv bootstrap`'s autonomous-scan mode) with a human review gate before continuing
 - Creates the branch (named per `--type`'s pattern in `.lv.yaml`'s `branch_types`, or `default_branch_type` if omitted, with `{summary}` filled in from the ticket title) from that type's configured `base_branch`, or `default_branch` if the type has none configured
-- Writes `docs/changes/<ticket-id>/state.yaml` with the ticket's title, description, feature IDs, and (when `lark.ui_design_field` is configured and set) its UI design reference — this is LV's only artifact for the change; no analysis document is generated
+- Writes `docs/changes/<ticket-id>/state.yaml` with the ticket's title, description, feature IDs, and (when the source has one configured and set, e.g. `lark.ui_design_field` or a Figma link on a Linear issue) its UI design reference — this is LV's only artifact for the change; no analysis document is generated
 - Commits and pushes the branch
 
 By description:
 
-- No Lark fetch — the change-id is a slug of a short title derived from the description's first line
+- No ticket fetch — the change-id is a slug of a short title derived from the description's first line
 - Creates the branch the same way, using the change-id in place of a ticket ID
 - Writes `docs/changes/<change-id>/state.yaml` with the same shape, `description` set and `ticket_id` omitted
 - Commits and pushes the branch
@@ -98,4 +98,4 @@ Version:     0.1.0
 
 ## Prerequisites to start a ticket
 
-For a ticket-based `lv start`, the Lark Base record's Feature ID field is optional — an empty field or a feature with no `docs/features/<id>/` directory is bootstrapped inline rather than treated as an error.
+For a ticket-based `lv start`, the ticket's feature ID (Lark Feature ID field, Jira/Linear labels or Epic/feature parent) is optional — an empty field or a feature with no `docs/features/<id>/` directory is bootstrapped inline rather than treated as an error.

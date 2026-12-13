@@ -62,8 +62,8 @@ scan_skip_dirs: [bin, obj, .vs, packages, node_modules, .git]
 **Option A — local override file (recommended)**
 
 ```bash
-cp .lv.local.yaml.sample .lv.local.yaml
-# fill in real values — file is gitignored
+# create .lv.local.yaml next to .lv.yaml with the keys below (the repo ships a
+# .lv.local.yaml.sample you can copy if you cloned it); the file is gitignored
 ```
 
 ```yaml
@@ -123,7 +123,7 @@ Connection settings go in `.lv.yaml`; the API key in `.lv.local.yaml` (or the `L
 # .lv.yaml
 ticket_source: linear
 linear:
-  # team_key: ENG                         # optional; `lv linear check` also verifies access to the team
+  team_key: ENG                         # optional; `lv linear check` also verifies access to the team
   # status_map:                           # Linear workflow state name -> LV state (todo|in_dev|in_review|done|cancelled)
   #   Doing: in_dev
   # feature_id_label_pattern: "^F\\d+$"   # labels that are feature IDs (default: F followed by digits)
