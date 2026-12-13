@@ -82,12 +82,24 @@ model: openai/gpt-4o
 Using Jira instead of Lark? Set `ticket_source: jira` and replace the `lark:` block with a `jira:` block; credentials are `jira_email` (Cloud only) and `jira_api_token`. Check the setup with `lv jira check`. For Linear, set `ticket_source: linear`, add a `linear:` block and `linear_api_key`, and check it with `lv linear check`.
 
 ```yaml
-ticket_source: jira   # lark (default) | jira
+ticket_source: jira   # lark (default) | jira | linear
 jira:
   base_url: "https://your-company.atlassian.net"
   deployment: cloud   # cloud | server (Data Center)
   # project_key: ABC
 ```
+
+Linear works the same way; the API key goes in `.lv.local.yaml` as `linear_api_key` (or `LINEAR_API_KEY`):
+
+```yaml
+ticket_source: linear
+linear:
+  # team_key: ENG
+  # feature_parent_label: "Feature"   # an issue (or ancestor) with this label is the feature; its ID, e.g. ENG-12, is the feature ID
+```
+
+With Linear, feature IDs come from labels named like `F0001`, and/or from `feature_parent_label`. Sub-issues created when a ticket is split inherit the parent's labels, except that feature label.
+
 Full options (branch naming, scan paths, sub-ticket fields, ...) are in [Configuration](docs/guides/configuration.md).
 
 ## What LV adds to your repo

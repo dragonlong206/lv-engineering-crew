@@ -39,10 +39,10 @@ Both modes:
 
 ## `lv start <ticket-id> [--type <type>]` / `lv start --description "<text>" [--type <type>]`
 
-Start a new change, from a Lark ticket or from free text.
+Start a new change, from a ticket (Lark Base, Jira or Linear, per `ticket_source`) or from free text. Validate Jira or Linear setup first with `lv jira check` / `lv linear check`.
 
 ```bash
-lv start PROJ-123                                  # fetch PROJ-123 from Lark Base
+lv start PROJ-123                                  # fetch PROJ-123 from the configured ticket system (Lark Base, Jira key or Linear identifier)
 lv start PROJ-123 --type hotfix                    # e.g. hotfix/PROJ-123-fix-login-bug
 lv start --description "Let support issue refunds" # no Lark ticket — change-id slugified from the text
 ```
