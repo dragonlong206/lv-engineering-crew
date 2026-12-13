@@ -1,6 +1,6 @@
 # Ticket systems
 
-LV supports Lark Base (the default) and Jira out of the box, and isn't tied to either. Pick one with `ticket_source: lark | jira` in `.lv.yaml`; see [Configuration](configuration.md) for the Jira setup and `lv jira check`. Jira can't create sub-tickets yet, so ticket splitting reports a failure per sub-task there. `lv start` reaches tickets only through a small `TicketSource` interface ([`src/integrations/tickets/types.ts`](../../src/integrations/tickets/types.ts)):
+LV supports Lark Base (the default) and Jira out of the box, and isn't tied to either. Pick one with `ticket_source: lark | jira` in `.lv.yaml`; see [Configuration](configuration.md) for the Jira setup and `lv jira check`. Splitting a big Jira ticket creates sub-tasks under it. `lv start` reaches tickets only through a small `TicketSource` interface ([`src/integrations/tickets/types.ts`](../../src/integrations/tickets/types.ts)):
 
 - fetch a ticket (title, description, feature IDs, UI design references)
 - download its attachments
