@@ -4,14 +4,15 @@
 
 ## Architecture and layers
 
-`lv start` is an orchestration command that combines input parsing, optional ticket-source integration, pre-branch complexity analysis, branch naming, feature discovery, feature documentation bootstrapping, state persistence, attachment download, and Git side effects. `src/cli/start.ts` itself only composes collaborators — it holds no Lark-specific code, no Mastra `Agent` construction, and no interactive branch-resume prompting logic; those live in their own modules (SOLID: each has one reason to change).
+`lv start` is an orchestration command that combines input parsing, optional ticket-source integration, pre-branch complexity analysis, branch naming, feature discovery, feature documentation bootstrapping, state persistence, attachment download, and Git side effects. `src/cli/start.ts` itself only composes collaborators — it holds no Lark-specific or Jira-specific code, no Mastra `Agent` construction, and no interactive branch-resume prompting logic; those live in their own modules (SOLID: each has one reason to change).
 
 The code is organized into these layers:
 
 - Command registration in `src/index.ts`
 - Workflow orchestration (composition only) in `src/cli/start.ts`
 - Configuration and repository path resolution in `src/config.ts`
-- A source-agnostic ticket abstraction in `src/integrations/tickets/types.ts` (`Ticket`, `TicketSource`), with the Lark implementation in `src/integrations/tickets/lark-ticket-source.ts`
+- A source-agnostic ticket abstraction in `src/integrations/tickets/types.ts` (`Ticket`, `TicketSource`), with the Lark implementation in `src/integrations/tickets/lark-ticket-source.ts`, the Jira implementation in `src/integrations/tickets/jira-ticket-source.ts` (issue/status mapping in `jira-mapping.ts`), and the config-driven selector `createTicketSource()` in `src/integrations/tickets/create-ticket-source.ts`
+- Raw Jira REST access (issue fetch, JQL search, transitions, comments, sub-task creation, attachment download) in `src/tools/jira.ts`, and Jira config/credential resolution plus the `lv jira check` validation in `src/integrations/jira/client.ts` and `src/cli/jira.ts`
 - Raw Lark Bitable API access — ticket fetch, ticket update, sub-ticket creation, attachment download, feature-record sync — in `src/tools/lark.ts` (no knowledge of `TicketSource`)
 - Feature-match/split LLM agents and confirmation prompts in `src/engine/feature-matching.ts`
 - Task-splitting complexity analysis in `src/engine/task-splitting.ts`
@@ -35,7 +36,7 @@ Within the ticket-based path, once a fresh ticket is fetched, there is a decisio
 
 ### The `TicketSource` seam
 
-`startFromTicket()` depends on the `TicketSource` interface, not on `src/tools/lark.ts` directly (Dependency Inversion). `createLarkTicketSource(config)` is the only implementation today; it:
+`startFromTicket()` depends on the `TicketSource` interface, not on `src/tools/lark.ts` or `src/tools/jira.ts` directly (Dependency Inversion). `createTicketSource(config)` returns `{ kind: 'lark', source: LarkTicketSourceHandle }` or `{ kind: 'jira', source: TicketSource }` depending on `config.ticket_source`. The Lark implementation, `createLarkTicketSource(config)`:
 
 - owns the Lark credential check and the `"Fetching ticket ... from Lark Base..."` message, both inside `fetch()`
 - caches one tenant-access-token for the lifetime of the source instance (one per `lv start` invocation), matching the "token fetched fresh per CLI invocation" behavior
@@ -44,7 +45,18 @@ Within the ticket-based path, once a fresh ticket is fetched, there is a decisio
 
 `syncFeatureToLarkTable()` (feature docs → Lark Features table sync, also used by `lv bootstrap`) is deliberately **not** part of `TicketSource` — it syncs feature documentation, not ticket state, and is orthogonal to which system tracks the ticket itself. `startFromTicket()` still calls it directly against `src/tools/lark.ts`.
 
-No second `TicketSource` implementation exists, and there is no `.lv.yaml` key to select one — `startFromTicket()` constructs `createLarkTicketSource(config)` directly, a single line. Adding a second ticket system means writing one new file that implements `TicketSource` (including `createSubtickets()`) and swapping (or switching on) that one construction line, not touching `startFromTicket()`'s control flow.
+The Jira implementation, `createJiraTicketSource(config)`:
+
+- resolves the `jira:` block and credentials per call (`resolveJiraCredentials()`), fetches issues with `fetchJiraTicket()` and maps them to a `Ticket` with `mapJiraIssueToTicket()`, keeping the raw issue fields in `Ticket.raw`
+- downloads attachments through `downloadJiraAttachments()` with sanitized, de-duplicated file names
+- implements `updateStatus()` by trying the Jira status names mapped to the `in_dev` workflow state (`mapWorkflowStateToJiraStatuses()`, `jira.status_map` entries first) through `transitionJiraIssue()`; it returns early when the issue's current status already maps to `in_dev`, continues to the next candidate only on `JiraTransitionNotFoundError`, and warns and stops on any other failure
+- implements `updateFeatureId()` as a no-op, since Jira has no Feature ID column to write back to
+- implements `createSubtickets()` with `createJiraSubtask()`, which finds the project's sub-task issue type (cached per process, never caching a failure or a missing type), creates the issue under the parent and collects a per-sub-task failure instead of throwing
+- with `jira.feature_id_source: epic`, resolves feature IDs through `findEpicKey()` (the issue if it is an Epic, else its `parent` if that is an Epic, else its parent's `parent`, else `jira.epic_link_field`), falls back to label/field feature IDs when no Epic is found or the parent cannot be read, and drops `parentId` when the parent is the Epic
+
+Lark-only steps stay out of the seam: `startFromTicket()` runs `syncFeatureToLarkTable()` only when `selected.kind === "lark"`, and `lv bootstrap`'s Features-table sync is gated on `ticket_source === "lark"`. Adding another ticket system means writing one new file that implements `TicketSource` (including `createSubtickets()`) and adding a case to `createTicketSource()`, not touching `startFromTicket()`'s control flow.
+
+Ticket IDs are normalized before any branch or state lookup with `normalizeTicketId(config, id)` (`src/engine/branch-naming.ts`): Jira keys are trimmed and upper-cased, other sources are left as typed. Branch matching, `matchBranch()`, tries an upper-case Jira key shape (`[A-Z][A-Z0-9_]+-\d+`) before the non-greedy ticket ID capture, so `feature/ABC-3-summary` resolves to `ABC-3`.
 
 ### Task-splitting analysis
 
@@ -157,6 +169,8 @@ The relevant configuration shape includes:
 - `lark.status_field`
 - `lark.in_dev_status_value`
 - `lark.sync_status`
+- `ticket_source` (`lark` default | `jira`); the selected source's block (`lark` or `jira`) is required, the other is not
+- `jira.base_url`, `jira.deployment` (`cloud` default | `server`), `jira.project_key`, `jira.status_map`, `jira.feature_id_field`, `jira.ui_design_field`, `jira.feature_id_source` (`label` | `epic`), `jira.epic_link_field`, plus credentials `jira_email` (Cloud only) and `jira_api_token`
 - `lark.subtask_parent_field` (optional; Link field name for a sub-ticket's relationship back to its parent)
 - `lark.assignee_field` (optional; inherited by sub-tickets on split)
 - `lark.order_field` (optional; inherited by sub-tickets on split, written as a number when the column is Number-typed)
@@ -170,7 +184,7 @@ The relevant configuration shape includes:
 - `task_splitting.enabled` (default `true`)
 - `task_splitting.threshold_hours` (default `4`)
 
-`task_splitting.*` lives at the top level, not under `lark:`, because the complexity analysis itself only reads the ticket's title/description — only the resulting sub-ticket creation talks to Lark. `ConfigSchema.lark` is still required and still Lark-shaped; making it pluggable per ticket source is explicitly out of scope until a second source exists.
+`task_splitting.*` lives at the top level, not under `lark:`, because the complexity analysis itself only reads the ticket's title/description — only the resulting sub-ticket creation talks to Lark. `ConfigSchema.lark` is required only when `ticket_source` is `lark` (the default), and `jira` only when it is `jira`; a Jira-only repo needs no `lark:` block.
 
 ## APIs / interfaces
 
@@ -179,7 +193,11 @@ The public entry point is `runStart(ticketId: string | undefined, opts: StartOpt
 Key supporting functions and interfaces are:
 
 - `Ticket`, `TicketSource` in `src/integrations/tickets/types.ts`
+- `createTicketSource(config): SelectedTicketSource` in `src/integrations/tickets/create-ticket-source.ts`
 - `createLarkTicketSource(config): LarkTicketSourceHandle` in `src/integrations/tickets/lark-ticket-source.ts`
+- `createJiraTicketSource(config): TicketSource` in `src/integrations/tickets/jira-ticket-source.ts`; `mapJiraIssueToTicket()`, `mapJiraStatus()`, `mapWorkflowStateToJiraStatuses()` in `src/integrations/tickets/jira-mapping.ts`
+- `fetchJiraTicket()`, `transitionJiraIssue()`, `createJiraSubtask()`, `downloadJiraAttachments()` in `src/tools/jira.ts`; `resolveJiraCredentials()` and the `lv jira check` validation in `src/integrations/jira/client.ts`
+- `normalizeTicketId(config, ticketId)` in `src/engine/branch-naming.ts`
 - `getTenantAccessToken(appId, appSecret)` in `src/tools/lark.ts`
 - `fetchTicket(ticketId, baseId, tableId, featureIdField, titleField, projectField, token, uiDesignField?, attachmentField?, subtaskParentField?)` in `src/tools/lark.ts`
 - `downloadTicketAttachments(attachments, destDir, token)` in `src/tools/lark.ts`
@@ -211,7 +229,8 @@ Key supporting functions and interfaces are:
 ## Key design decisions
 
 - Support both ticket-backed and free-text starts through one command so the change-context workflow stays consistent.
-- Put a `TicketSource` interface between `lv start`'s orchestration and Lark specifically (Dependency Inversion), so a future second ticket system is a new file implementing the interface, not a change to `startFromTicket()`'s control flow (Open/Closed) — without implementing that second source or a config-driven selector now (YAGNI: no second consumer to justify it yet).
+- Put a `TicketSource` interface between `lv start`'s orchestration and Lark specifically (Dependency Inversion), so another ticket system is a new file implementing the interface plus one case in `createTicketSource()`, not a change to `startFromTicket()`'s control flow (Open/Closed). Jira is the second source, selected by `ticket_source`; Lark-only steps are gated on the selector's `kind` instead of being added to the interface.
+- For Jira, let the Epic key itself be the feature ID (`feature_id_source: epic`) rather than writing an ID back, so no Jira write-back or custom field is needed; keep label/field IDs as the default and the fallback.
 - Give ticket I/O, feature matching, task-splitting analysis, and branch resolution each their own module (Single Responsibility) instead of inlining all of it in `startFromTicket()`/`startFromDescription()` — `src/integrations/tickets/`, `src/engine/feature-matching.ts`, `src/engine/task-splitting.ts`, `src/engine/branch-resolution.ts` respectively.
 - Move a Lark write-back's enabled/disabled branching and console messaging into `LarkTicketSource` itself, not `start.ts`, so each concrete source can word its own outcomes appropriately; `start.ts` just calls `source.updateFeatureId()`/`source.updateStatus()`/`source.createSubtickets()` unconditionally when it decides the write is worth attempting.
 - Keep `syncFeatureToLarkTable()` out of `TicketSource` and called directly from `start.ts` — it syncs feature docs, not ticket state, and is orthogonal to which system tracks the ticket. Expose the `TicketSource`'s cached token to it via one Lark-only extra method (`getAccessToken()`) on the concrete return type, rather than fetching a second token.
