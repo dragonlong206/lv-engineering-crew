@@ -25,7 +25,7 @@ import { analyzeTaskComplexity } from "../engine/task-splitting.js";
 import { findBigFeatureBranch } from "../engine/big-feature.js";
 import { mergeParentContext } from "../engine/parent-context.js";
 import { generateFeatureDocsPlaceholder } from "./bootstrap.js";
-import { createLarkTicketSource } from "../integrations/tickets/lark-ticket-source.js";
+import { createTicketSource } from "../integrations/tickets/create-ticket-source.js";
 import type { Ticket } from "../integrations/tickets/types.js";
 import {
   printInfo,
@@ -83,7 +83,8 @@ async function startFromTicket(
   if (existing.action === "resumed") return;
   const existingBranchName = existing.existingBranchName;
 
-  const source = createLarkTicketSource(config);
+  const selected = createTicketSource(config);
+  const source = selected.source;
   const ticket = await source.fetch(ticketId);
 
   if (config.task_splitting?.enabled !== false) {
@@ -296,15 +297,19 @@ async function startFromTicket(
   // a direct Lark call (not through `TicketSource`) — it syncs feature docs, not ticket state,
   // and reuses `source`'s already-fetched tenant token rather than fetching a second one.
   const featureRecordIds = new Map<string, string>();
-  for (const featureId of featureIds) {
-    const recordId = await syncFeatureToLarkTable(
-      config,
-      await source.getAccessToken(),
-      featureId,
-      newFeatureTitles.get(featureId) ?? ticket.title,
-      ticket.projectRefs,
-    );
-    if (recordId) featureRecordIds.set(featureId, recordId);
+  // Jira has no Features-table equivalent, so this step is Lark-only.
+  if (selected.kind === "lark") {
+    const larkSource = selected.source;
+    for (const featureId of featureIds) {
+      const recordId = await syncFeatureToLarkTable(
+        config,
+        await larkSource.getAccessToken(),
+        featureId,
+        newFeatureTitles.get(featureId) ?? ticket.title,
+        ticket.projectRefs,
+      );
+      if (recordId) featureRecordIds.set(featureId, recordId);
+    }
   }
 
   if (ticketHadNoFeatureId && featureIds.length > 0) {

@@ -3,7 +3,7 @@ import path from 'path';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { printInfo, printWarn } from '../cli/helpers.js';
-import type { Config } from '../types.js';
+import { requireLarkConfig, type Config, type LarkConfig } from '../types.js';
 
 export interface LarkTicket {
   id: string;
@@ -513,7 +513,7 @@ export async function createFeatureRecord(
   tableId: string,
   token: string,
   fieldNames: Pick<
-    Config['lark'],
+    LarkConfig,
     'features_table_feature_id_field' | 'features_table_title_field' | 'features_table_project_field'
   >,
   projectRecordIds?: string[],
@@ -621,15 +621,16 @@ export async function syncFeatureToLarkTable(
   title: string,
   projectRecordIds?: string[],
 ): Promise<string | undefined> {
-  if (!config.lark.features_table_id) return undefined;
-  if (!config.lark.sync_new_features) return undefined;
+  const lark = requireLarkConfig(config);
+  if (!lark.features_table_id) return undefined;
+  if (!lark.sync_new_features) return undefined;
 
   try {
     const existingRecordId = await findFeatureRecordId(
       featureId,
-      config.lark.base_id,
-      config.lark.features_table_id,
-      config.lark.features_table_feature_id_field,
+      lark.base_id,
+      lark.features_table_id,
+      lark.features_table_feature_id_field,
       larkToken,
     );
     if (existingRecordId) return existingRecordId;
@@ -637,10 +638,10 @@ export async function syncFeatureToLarkTable(
     const recordId = await createFeatureRecord(
       featureId,
       title,
-      config.lark.base_id,
-      config.lark.features_table_id,
+      lark.base_id,
+      lark.features_table_id,
       larkToken,
-      config.lark,
+      lark,
       projectRecordIds,
     );
     printInfo(`Synced feature ${featureId} to Lark Features table.`);

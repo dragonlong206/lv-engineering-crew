@@ -6,8 +6,13 @@ import {
   downloadJiraAttachments,
   transitionJiraIssue,
   type JiraTicket,
+  type JiraFieldMapping,
 } from '../../tools/jira.js';
-import { mapJiraIssueToTicket, mapWorkflowStateToJiraStatuses } from './jira-mapping.js';
+import {
+  mapJiraIssueToTicket,
+  mapWorkflowStateToJiraStatuses,
+  type JiraMappingConfig,
+} from './jira-mapping.js';
 import { printWarn, printSuccess } from '../../cli/helpers.js';
 
 /** What this source stashes on `Ticket.raw` — read back only by this same source's own methods. */
@@ -24,11 +29,18 @@ interface JiraRaw {
  */
 export function createJiraTicketSource(config: Config): TicketSource {
   const creds = () => resolveJiraCredentials(config);
+  const jira = config.jira;
+  // Same custom-field ids drive both the fetch (which fields to request) and the mapping.
+  const fieldMapping: JiraFieldMapping = {
+    featureIdField: jira?.feature_id_field,
+    uiDesignField: jira?.ui_design_field,
+  };
+  const mappingConfig: JiraMappingConfig = { ...fieldMapping, statusMap: jira?.status_map };
 
   return {
     async fetch(ticketId: string): Promise<Ticket> {
-      const jiraTicket: JiraTicket = await fetchJiraTicket(ticketId, creds());
-      const ticket = mapJiraIssueToTicket({ key: jiraTicket.id, fields: jiraTicket.rawFields });
+      const jiraTicket: JiraTicket = await fetchJiraTicket(ticketId, creds(), fieldMapping);
+      const ticket = mapJiraIssueToTicket({ key: jiraTicket.id, fields: jiraTicket.rawFields }, mappingConfig);
       // `rawFields` is the full field set; keep it so write-backs can see the original issue.
       return { ...ticket, raw: { issue: { key: jiraTicket.id, fields: jiraTicket.rawFields } } satisfies JiraRaw };
     },
@@ -46,7 +58,7 @@ export function createJiraTicketSource(config: Config): TicketSource {
     },
 
     async updateStatus(ticket) {
-      for (const name of mapWorkflowStateToJiraStatuses('in_dev')) {
+      for (const name of mapWorkflowStateToJiraStatuses('in_dev', mappingConfig)) {
         try {
           await transitionJiraIssue(ticket.id, name, creds());
           printSuccess(`Updated Jira issue ${ticket.id} status to "${name}".`);

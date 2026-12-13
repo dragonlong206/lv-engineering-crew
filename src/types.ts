@@ -114,6 +114,15 @@ export const JiraConfigSchema = z.object({
   deployment: z.enum(["cloud", "server"]).default("cloud"),
   // Optional project key; when set, `lv jira check` also verifies access to it.
   project_key: z.string().optional(),
+  // Jira status name (case-insensitive) -> LV workflow state, e.g. { "Dev Ready": "in_dev" }.
+  // Checked before the built-in status-name table (see integrations/tickets/jira-mapping.ts).
+  status_map: z
+    .record(z.string(), z.enum(["todo", "in_dev", "in_review", "done", "cancelled"]))
+    .optional(),
+  // Custom field ids (e.g. "customfield_10050"). Unset: feature IDs come from labels matching
+  // `F\d+` and UI design references are not captured.
+  feature_id_field: z.string().optional(),
+  ui_design_field: z.string().optional(),
 });
 export type JiraConfig = z.infer<typeof JiraConfigSchema>;
 
@@ -148,8 +157,14 @@ export const TracingConfigSchema = z.object({
 });
 export type TracingConfig = z.infer<typeof TracingConfigSchema>;
 
+// Which ticket system `lv start` reads tickets from and writes status back to.
+export const TICKET_SOURCES = ["lark", "jira"] as const;
+export type TicketSourceName = (typeof TICKET_SOURCES)[number];
+
 export const ConfigSchema = z.object({
-  lark: LarkConfigSchema,
+  ticket_source: z.enum(TICKET_SOURCES).default("lark"),
+  // Required when `ticket_source` is "lark" (the default) — enforced by the refinement below.
+  lark: LarkConfigSchema.optional(),
   default_branch: z.string().default("main"),
   model: z.string().default("openai/gpt-4o"),
   models: ModelsConfigSchema.optional(),
@@ -191,7 +206,31 @@ export const ConfigSchema = z.object({
   // workflow output and `lv bootstrap`'s own docs — should be written in. Free text, passed
   // through to the LLM as-is; unset means no language constraint (current behavior).
   output_language: z.string().optional(),
+}).superRefine((cfg, ctx) => {
+  if (cfg.ticket_source === "lark" && !cfg.lark) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["lark"],
+      message: 'the "lark" block is required when ticket_source is "lark"',
+    });
+  }
+  if (cfg.ticket_source === "jira" && !cfg.jira) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["jira"],
+      message: 'the "jira" block is required when ticket_source is "jira"',
+    });
+  }
 });
 export type Config = z.infer<typeof ConfigSchema>;
+export type LarkConfig = z.infer<typeof LarkConfigSchema>;
+
+/** The `lark:` block, or a clear error when a Lark-only code path runs without one. */
+export function requireLarkConfig(config: Config): LarkConfig {
+  if (!config.lark) {
+    throw new Error('Lark is not configured — add a "lark" block to .lv.yaml (or set ticket_source: lark).');
+  }
+  return config.lark;
+}
 
 export const LV_VERSION = "0.1.0";

@@ -3,6 +3,9 @@
 ## 1. Repo config (`.lv.yaml` at the root of the target repo)
 
 ```yaml
+# Which ticket system `lv start` uses: lark (default) | jira. The selected system's block
+# (`lark:` or `jira:`) is required; the other one can be omitted.
+# ticket_source: lark
 lark:
   base_id: "YOUR_BASE_ID"
   table_id: "YOUR_TABLE_ID"
@@ -92,6 +95,10 @@ jira:
   base_url: https://acme.atlassian.net   # required
   deployment: cloud                       # cloud (default) | server (Server/Data Center)
   # project_key: ABC                      # optional; `lv jira check` also verifies access
+  # feature_id_field: customfield_10050   # custom field holding feature IDs (default: labels matching F\d+)
+  # ui_design_field: customfield_10051    # custom field holding UI design links (default: not captured)
+  # status_map:                           # Jira status name -> LV state (todo|in_dev|in_review|done|cancelled)
+  #   Dev Ready: in_dev
 ```
 
 ```yaml
@@ -101,3 +108,5 @@ jira_api_token: xxx           # Cloud: API token; Server/DC: personal access tok
 ```
 
 `cloud` uses HTTP Basic (email + API token) against REST API v3; `server` uses a Bearer personal access token against API v2. Run `lv jira check` to validate the setup — it reports configuration, credentials (authenticated user) and, if `project_key` is set, project access, and exits non-zero on any failure.
+
+To use Jira with `lv start`, set `ticket_source: jira` in `.lv.yaml` and add the `jira:` block above; the `lark:` block is then not needed. With Jira, `lv start` skips the Lark-only steps (Features-table sync and feature-ID write-back — feature IDs are read from labels or `feature_id_field`), and splitting a ticket into sub-tickets is not supported yet. `status_map` is also used when moving the issue to an in-development status.
